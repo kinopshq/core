@@ -922,6 +922,15 @@ hosts_hint() {
     "$COLOR_TITLE" "$COLOR_RESET" "$COLOR_BOLD" "$ip" "$hosts" "$COLOR_RESET"
 }
 
+# app_hosts_hint HOST: the /etc/hosts line for the first app, if HOST does not resolve to Traefik (like hosts_hint)
+app_hosts_hint() {
+  local ip
+  ip=$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null) || true
+  [ -n "$ip" ] || return 0
+  [ "$(getent hosts "$1" 2>/dev/null | awk '{print $1; exit}')" != "$ip" ] || return 0
+  printf ' %s%-8s%s echo "%s %s" | sudo tee -a /etc/hosts\n' "$COLOR_BOLD" Hosts "$COLOR_RESET" "$ip" "$1"
+}
+
 summary() {
   flush_warns
   hosts_hint
@@ -1184,6 +1193,7 @@ first_app() {
   if [ "$rc" -eq 0 ]; then rule "$name is live"; else rule "$name"; fi
   if [ "$route" = y ]; then
     printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" "https://$host"
+    app_hosts_hint "$host"
   else
     printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" \
       "kubectl -n $name port-forward svc/$name 8080:$port  ->  http://localhost:8080"

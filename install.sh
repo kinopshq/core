@@ -1128,8 +1128,10 @@ check_host() {
     return 1
   fi
 }
+# first_app = ask_app -> write_app -> deploy_push (your fork) or deploy_demo (try.sh) -> wait + print the links.
+# The helpers share first_app's local variables (image, repo, tag, port, name, route, host, label, dir).
 first_app() {
-  local d later image repo tag port name route=n host="" label="" dir comment apps resync="" header t rc=0
+  local d later image repo tag port name route=n host="" label="" dir apps resync="" header rc=0
   d=$(cfg .global.domain)
   later="$(self_cmd) first-app"
   if [ -n "${KSTACK_DEMO:-}" ]; then
@@ -1140,21 +1142,58 @@ first_app() {
     printf ' Later: %s\n' "$later"
     return 0
   fi
-  # the demo applies the app itself; a real install needs the "apps" ApplicationSet to pick up the push
-  local need=applicationset/apps install_cmd
+  ask_app
+  write_app
+  apps=$name
+  if [ "$route" = y ]; then
+    apps="traefik $name"   # its Gateway gets the HTTPS listener
+  fi
+  if [ -n "${KSTACK_DEMO:-}" ]; then
+    deploy_demo
+    resync=1   # the components' spec changed (gatewayHosts): wait_apps syncs them
+  else
+    deploy_push
+  fi
+
+  printf -v header ' Deploying %s%s' "$name" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
+  if [ -z "$TTY" ]; then
+    printf '%s\n' "$header"
+  fi
+  wait_apps "$apps" "$resync" "$header" only || rc=1
+  flush_warns
+  if [ "$rc" -eq 0 ]; then rule "$name is live"; else rule "$name"; fi
+  if [ "$route" = y ]; then
+    printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" "https://$host"
+  else
+    printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" \
+      "kubectl -n $name port-forward svc/$name 8080:$port  ->  http://localhost:8080"
+  fi
+  printf ' %s%-8s%s %s\n' "$COLOR_BOLD" ArgoCD "$COLOR_RESET" "https://argocd.$d/applications/argocd/$name"
+  if [ -n "${KSTACK_DEMO:-}" ]; then
+    printf ' %s%-8s%s %s %s(demo copy: put it in helm/apps/ of your fork)%s\n' "$COLOR_BOLD" Files "$COLOR_RESET" "$dir" "$COLOR_DIM" "$COLOR_RESET"
+  else
+    printf ' %s%-8s%s %s %s(in your fork: edit, git push)%s\n' "$COLOR_BOLD" Files "$COLOR_RESET" "$dir" "$COLOR_DIM" "$COLOR_RESET"
+  fi
+  return $rc
+}
+
+# ask_app: checks ArgoCD is there, then asks image, port, name, route and host
+ask_app() {
+  local need=applicationset/apps install_cmd   # a real install: the "apps" ApplicationSet picks up the push
   install_cmd="$(self_cmd)"
   if [ -n "${KSTACK_DEMO:-}" ]; then
-    need=crd/applications.argoproj.io   # only ArgoCD: the demo applies the app itself
+    need=crd/applications.argoproj.io   # the demo applies the app itself: only ArgoCD
     install_cmd="curl -fsSL https://raw.githubusercontent.com/kinopshq/core/main/scripts/try.sh | bash"
   fi
   kubectl -n argocd get "$need" >/dev/null 2>&1 \
     || die "no ArgoCD on kubectl context $(kubectl config current-context 2>/dev/null) ($need missing): install first ($install_cmd)"
+
   image=$(ask_valid "${KSTACK_APP_IMAGE:-}" "Container image, repo/image:tag" "$FIRST_APP_IMAGE" check_image) || exit 1
   repo=${image%@*}
   repo=${repo%:*}
   tag=${image#"$repo:"}   # keeps @sha256:... (the chart writes repository:tag)
   port=$(ask_valid "${KSTACK_APP_PORT:-}" "Port the app listens on" 80 check_port) || exit 1
-  name=${repo##*/}
+  name=${repo##*/}         # ghcr.io/me/my_app -> my-app
   name=${name//[._]/-}
   name=${name:0:53}
   name=$(ask_valid "${KSTACK_APP_NAME:-}" "App name" "${name%-}" check_name) || exit 1
@@ -1163,8 +1202,12 @@ first_app() {
     host=$(ask_valid "${KSTACK_APP_HOST:-}" "Host" "$name.$d" check_host) || exit 1
     label=${host%".$d"}
   fi
+}
 
-  # helm/apps/<name>/: the example, with your image, port and route
+# write_app: helm/apps/<name>/ (Chart.yaml from the example + a minimal values.yaml), and the HTTPS listener
+# in cluster.yaml (global.gatewayHosts)
+write_app() {
+  local comment
   dir=$ROOT/helm/apps/$name
   mkdir -p "$dir"
   cp "$ROOT/$EXAMPLE/Chart.yaml" "$dir/"
@@ -1175,7 +1218,7 @@ first_app() {
     comment="$image at https://$host (\"$label\" is in global.gatewayHosts, cluster.yaml)"
     L="$label" yq -i '.global.gatewayHosts |= ((. // []) + [strenv(L)] | unique)' "$CONFIG"
   fi
-  # values.yaml: the strict minimum, your image and its Service (+ the HTTPRoute if asked).
+  # The strict minimum: your image, 1 replica, its Service (+ the HTTPRoute if asked).
   # No probes (the chart's default TCP probes break apps like postgres), no resources.
   {
     printf '# %s\n' "$comment"
@@ -1211,91 +1254,75 @@ EOF
 EOF
     fi
   } >"$dir/values.yaml"
+}
 
-  apps=$name
+# deploy_push (real install): git push to your fork, then make ArgoCD pick it up now
+deploy_push() {
+  local paths=("helm/apps/$name")
   if [ "$route" = y ]; then
-    apps="traefik $name"   # its Gateway gets the HTTPS listener
+    paths+=(cluster.yaml)
   fi
-  if [ -z "${KSTACK_DEMO:-}" ]; then
-    local paths=("helm/apps/$name") sha st synced=0
-    if [ "$route" = y ]; then
-      paths+=(cluster.yaml)
-    fi
-    busy GitOps "pushing helm/apps/$name..."
-    push_fork "$(rev)" "feat: first app $name ($image)" "${paths[@]}"
-    sha=$(git -C "$ROOT" rev-parse HEAD)
-    # ArgoCD polls Git every 3 min: refresh now. Traefik first: the app is only reachable once its listener is there.
-    kubectl -n argocd annotate applicationset apps argocd.argoproj.io/application-set-refresh=true --overwrite >/dev/null 2>&1 || true
-    if [ "$route" = y ]; then
-      t=$SECONDS
-      while [ $(( SECONDS - t )) -lt 180 ]; do
-        if [ $(( (SECONDS - t) % 30 )) -lt 2 ]; then   # ArgoCD may have read Git just before the push
-          kubectl -n argocd annotate application traefik argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1 || true
-        fi
-        # "<revision> <sync status> <operation in progress>"
-        st=$(kubectl -n argocd get application traefik \
-          -o jsonpath='{.status.sync.revision} {.status.sync.status} {.operation.sync}' 2>/dev/null) || st=""
-        case "$st" in
-          "$sha Synced ") break ;;
-          "$sha OutOfSync ")   # the platform ApplicationSet (RollingSync) has no auto-sync: sync it (3 tries)
-            if [ "$synced" -lt 3 ]; then
-              kubectl -n argocd patch application traefik --type merge \
-                -p '{"operation":{"initiatedBy":{"username":"kinops-install"},"sync":{"prune":true}}}' >/dev/null 2>&1 || true
-              synced=$((synced + 1))
-            fi ;;
-        esac
-        sleep 2
-      done
-    fi
-    step GitOps "pushed $(git -C "$ROOT" log -1 --format='%h %s')"
-  else
-    # Demo: the root Application gives every component global.gatewayHosts (with the new host, same list as try.sh),
-    # then one Application like the apps ApplicationSet makes, with the example from our repo + these values
-    busy GitOps "applying $name..."
-    L=$(yq -o=json -I=0 '.global.gatewayHosts' "$CONFIG") yq -i '
-      (.spec.source.kustomize.patches[] | select(.target.name == null) | .patch) |= (from_json
-        | (.[] | select(.path == "/spec/template/spec/source/helm/valuesObject") | .value.global.gatewayHosts) = (strenv(L) | from_json)
-        | to_json(0))' "$APP"
-    kubectl apply -f "$APP" >/dev/null 2>&1 || kubectl apply -f "$APP" >/dev/null
-    if [ "$route" = y ]; then   # the platform ApplicationSet passes it on to traefik: wait for it (resynced below)
-      t=$SECONDS
-      until kubectl -n argocd get application traefik -o jsonpath='{.spec.source.helm.valuesObject.global.gatewayHosts}' \
-          2>/dev/null | grep -q "\"$label\"" || [ $(( SECONDS - t )) -ge 120 ]; do
-        sleep 2
-      done
-    fi
-    N="$name" R="$(repo)" B="$(rev)" P="$EXAMPLE" V="$dir/values.yaml" yq '.spec.template | {
-      "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
-      "metadata": {"name": strenv(N), "namespace": "argocd", "finalizers": .metadata.finalizers},
-      "spec": (.spec | .source.repoURL = strenv(R) | .source.targetRevision = strenv(B) | .source.path = strenv(P)
-        | .source.helm.releaseName = strenv(N) | .source.helm.valuesObject = load(strenv(V)) | .destination.namespace = strenv(N))}' \
-      "$ROOT/argocd/applications/apps/appset.yaml" >"$dir/.application.yaml"
-    kubectl apply -f "$dir/.application.yaml" >/dev/null 2>&1 || kubectl apply -f "$dir/.application.yaml" >/dev/null
-    rm -f "$dir/.application.yaml"
-    resync=1   # the components' spec changed (gatewayHosts): wait_apps syncs them
-    step GitOps "applied $name (demo: nothing pushed)"
+  busy GitOps "pushing helm/apps/$name..."
+  push_fork "$(rev)" "feat: first app $name ($image)" "${paths[@]}"
+  # ArgoCD polls Git every 3 min: refresh now
+  kubectl -n argocd annotate applicationset apps argocd.argoproj.io/application-set-refresh=true --overwrite >/dev/null 2>&1 || true
+  if [ "$route" = y ]; then
+    sync_traefik "$(git -C "$ROOT" rev-parse HEAD)"
   fi
+  step GitOps "pushed $(git -C "$ROOT" log -1 --format='%h %s')"
+}
 
-  printf -v header ' Deploying %s%s' "$name" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
-  if [ -z "$TTY" ]; then
-    printf '%s\n' "$header"
+# sync_traefik SHA: the app is only reachable once Traefik has its HTTPS listener (new gatewayHosts).
+# The platform ApplicationSet has no auto-sync: wait until traefik sees SHA, sync it (3 tries max), 3 min max.
+sync_traefik() {
+  local sha=$1 st synced=0 t=$SECONDS
+  while [ $(( SECONDS - t )) -lt 180 ]; do
+    if [ $(( (SECONDS - t) % 30 )) -lt 2 ]; then   # ArgoCD may have read Git just before the push
+      kubectl -n argocd annotate application traefik argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1 || true
+    fi
+    # "<revision> <sync status> <operation in progress>"
+    st=$(kubectl -n argocd get application traefik \
+      -o jsonpath='{.status.sync.revision} {.status.sync.status} {.operation.sync}' 2>/dev/null) || st=""
+    case "$st" in
+      "$sha Synced ") return 0 ;;
+      "$sha OutOfSync ")
+        if [ "$synced" -lt 3 ]; then
+          kubectl -n argocd patch application traefik --type merge \
+            -p '{"operation":{"initiatedBy":{"username":"kinops-install"},"sync":{"prune":true}}}' >/dev/null 2>&1 || true
+          synced=$((synced + 1))
+        fi ;;
+    esac
+    sleep 2
+  done
+}
+
+# deploy_demo (try.sh, nothing is pushed): apply what a push would have produced
+deploy_demo() {
+  busy GitOps "applying $name..."
+  # 1. The root Application: its kustomize patch gives every component global.gatewayHosts (now with the new host)
+  L=$(yq -o=json -I=0 '.global.gatewayHosts' "$CONFIG") yq -i '
+    (.spec.source.kustomize.patches[] | select(.target.name == null) | .patch) |= (from_json
+      | (.[] | select(.path == "/spec/template/spec/source/helm/valuesObject") | .value.global.gatewayHosts) = (strenv(L) | from_json)
+      | to_json(0))' "$APP"
+  kubectl apply -f "$APP" >/dev/null 2>&1 || kubectl apply -f "$APP" >/dev/null   # 2nd try shows the error
+  if [ "$route" = y ]; then   # wait for it to reach traefik (wait_apps then syncs it)
+    local t=$SECONDS
+    until kubectl -n argocd get application traefik -o jsonpath='{.spec.source.helm.valuesObject.global.gatewayHosts}' \
+        2>/dev/null | grep -q "\"$label\"" || [ $(( SECONDS - t )) -ge 120 ]; do
+      sleep 2
+    done
   fi
-  wait_apps "$apps" "$resync" "$header" only || rc=1
-  flush_warns
-  if [ "$rc" -eq 0 ]; then rule "$name is live"; else rule "$name"; fi
-  if [ "$route" = y ]; then
-    printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" "https://$host"
-  else
-    printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" \
-      "kubectl -n $name port-forward svc/$name 8080:$port  ->  http://localhost:8080"
-  fi
-  printf ' %s%-8s%s %s\n' "$COLOR_BOLD" ArgoCD "$COLOR_RESET" "https://argocd.$d/applications/argocd/$name"
-  if [ -n "${KSTACK_DEMO:-}" ]; then
-    printf ' %s%-8s%s %s %s(demo copy: put it in helm/apps/ of your fork)%s\n' "$COLOR_BOLD" Files "$COLOR_RESET" "$dir" "$COLOR_DIM" "$COLOR_RESET"
-  else
-    printf ' %s%-8s%s %s %s(in your fork: edit, git push)%s\n' "$COLOR_BOLD" Files "$COLOR_RESET" "$dir" "$COLOR_DIM" "$COLOR_RESET"
-  fi
-  return $rc
+  # 2. The app: the Application the "apps" ApplicationSet would make (its template), with the example chart
+  #    from our repo and your values inline (helm.valuesObject)
+  N="$name" R="$(repo)" B="$(rev)" P="$EXAMPLE" V="$dir/values.yaml" yq '.spec.template | {
+    "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
+    "metadata": {"name": strenv(N), "namespace": "argocd", "finalizers": .metadata.finalizers},
+    "spec": (.spec | .source.repoURL = strenv(R) | .source.targetRevision = strenv(B) | .source.path = strenv(P)
+      | .source.helm.releaseName = strenv(N) | .source.helm.valuesObject = load(strenv(V)) | .destination.namespace = strenv(N))}' \
+    "$ROOT/argocd/applications/apps/appset.yaml" >"$dir/.application.yaml"
+  kubectl apply -f "$dir/.application.yaml" >/dev/null 2>&1 || kubectl apply -f "$dir/.application.yaml" >/dev/null
+  rm -f "$dir/.application.yaml"
+  step GitOps "applied $name (demo: nothing pushed)"
 }
 
 # ---------------------------------------------------------------- uninstall

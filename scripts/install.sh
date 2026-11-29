@@ -72,6 +72,16 @@ if ! command -v yq >/dev/null; then
 fi
 kubectl version --request-timeout=10s >/dev/null 2>&1 || die "no reachable cluster in the current kubectl context.
   No Kubernetes? k3s in one minute: curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC=\"--disable traefik\" sh -"
+# Say where it goes before touching anything (KINOPS_YES=1 or KSTACK_YES=1: no question)
+if [ "${1:-}" != uninstall ]; then   # uninstall asks its own question
+ctx="$(kubectl config current-context)"
+echo "kinops will be installed into kubectl context: $ctx"
+if [ "${KINOPS_YES:-}" != "1" ] && [ "${KSTACK_YES:-}" != "1" ]; then
+  printf "Continue? [y/N] "
+  read -r answer < /dev/tty
+  case "$answer" in y|Y|yes) ;; *) echo "Aborted."; exit 1 ;; esac
+fi
+fi
 
 SRC="$DIR/repo"
 if [ "${1:-}" = uninstall ]; then

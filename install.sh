@@ -1057,7 +1057,7 @@ push_fork() {
 # clone (helm/apps/<name>/, never pushed), and one Application renders that example from our repo with these
 # values (helm.valuesObject). No terminal and no KSTACK_FIRST_APP: skipped.
 EXAMPLE=examples/app-template/frontend
-FIRST_APP_IMAGE=corentinth/it-tools:2024.10.22-7ca5933@sha256:8b8128748339583ca951af03dfe02a9a4d7363f61a216226fc28030731a5a61f   # dev toolbox, port 80, no state
+FIRST_APP_IMAGE=excalidraw/excalidraw:latest@sha256:f7ee194addd607bf831d2af0f0a34463dd4225e426cf35199ef0b12a803398e9   # whiteboard, port 80, no state (no versioned tags: pinned by digest)
 # confirm CURRENT "Question" y|n: a yes/no question ([Y/n] or [y/N]). CURRENT (an env var) answers it,
 # so does the default with KSTACK_YES=1 or without a terminal.
 confirm() {

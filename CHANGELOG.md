@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.3](https://github.com/kinopshq/core/compare/v0.5.2...v0.5.3) (2026-11-29)
+
+
+### Features
+
+* **install:** deploy your first app at the end of install.sh and try.sh ([#153](https://github.com/kinopshq/core/issues/153)) ([b6a2340](https://github.com/kinopshq/core/commit/b6a23400728fc97d3a7c74d4a9a2d254dcd231f1))
+* **install:** kinops ASCII banner in the installer header ([#151](https://github.com/kinopshq/core/issues/151)) ([c0188b6](https://github.com/kinopshq/core/commit/c0188b6aeb5a9c9293b614f8a3537bd97517357b))
+* **install:** live timer on each step, ArgoCD takes ~2 min ([#152](https://github.com/kinopshq/core/issues/152)) ([5fce6ac](https://github.com/kinopshq/core/commit/5fce6ace4be94ca69c958bd1442ed4179c58bc4d))
+
+
+### Bug fixes
+
+* **install:** every message that asks to edit a file shows its full path ([#148](https://github.com/kinopshq/core/issues/148)) ([4373efa](https://github.com/kinopshq/core/commit/4373efa0d8b71c84ba91be34760ce401bd39d0e9))
+* **install:** Gateway API CRDs warning shows the full path of cluster.yaml ([#146](https://github.com/kinopshq/core/issues/146)) ([3bbef0f](https://github.com/kinopshq/core/commit/3bbef0fde99733869c88d95f5d9b6b8a53831051))
+
 ## [0.5.2](https://github.com/kinopshq/core/compare/v0.5.1...v0.5.2) (2026-11-28)
 
 

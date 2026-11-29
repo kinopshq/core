@@ -649,10 +649,14 @@ YAML
 
   flush_warns
   rule Deploy
-  printf ' %s apps%s\n' "$app_count" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
+  local header
+  printf -v header ' %s apps%s' "$app_count" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
+  if [ -z "$TTY" ]; then
+    printf '%s\n' "$header"   # terminal: wait_apps draws it, with the elapsed time
+  fi
   trap 'clear_busy_line; printf "\n\n Stopped waiting: ArgoCD keeps deploying (kubectl -n argocd get applications)\n"; summary; exit 0' INT
   local rc=0
-  wait_apps "$comps" "$resync" || rc=1
+  wait_apps "$comps" "$resync" "$header" || rc=1
   trap - INT
   summary
   return $rc
@@ -686,7 +690,7 @@ wait_apps() {
   # ArgoCD deploys every app in parallel; this shows each app's status until all are ready (no time limit by
   # default, ARGOCD_TIMEOUT=<seconds> to cap it). Ctrl+C is safe: ArgoCD keeps deploying.
   # Terminal: one line per app, redrawn in place when a status changes. CI/pipe: one line per change.
-  local comps=$1 resync=${2:-} timeout=${ARGOCD_TIMEOUT%s} app_names app app_count=0 name_width=8 start=$SECONDS
+  local comps=$1 resync=${2:-} header=${3:-} timeout=${ARGOCD_TIMEOUT%s} app_names app app_count=0 name_width=8 start=$SECONDS
   app_names="app-of-apps $comps"
   for app in $app_names; do
     app_count=$((app_count + 1))
@@ -714,6 +718,9 @@ wait_apps() {
       2>/dev/null || true)
     elapsed=$(( SECONDS - start ))
     screen=""
+    if [ -n "$TTY" ]; then
+      printf -v screen '%s %s(%s)%s\033[K\n' "$header" "$COLOR_DIM" "$(duration "$elapsed")" "$COLOR_RESET"
+    fi
     not_ready=0
     index=0
     for app in $app_names; do
@@ -739,10 +746,6 @@ wait_apps() {
         last_status[index]=$status
       fi
     done
-    if [ -n "$TTY" ]; then
-      printf -v line '   %s%s%s\033[K\n' "$COLOR_DIM" "$(duration "$elapsed")" "$COLOR_RESET"
-      screen+=$line
-    fi
     # Terminal: move the cursor back up and redraw all the lines, only when something changed
     if [ -n "$TTY" ] && [ "$screen" != "$prev_screen" ]; then
       if [ "$drawn_lines" -gt 0 ]; then

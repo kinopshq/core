@@ -1198,12 +1198,6 @@ first_app() {
     printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" \
       "kubectl -n $name port-forward svc/$name 8080:$port  ->  http://localhost:8080"
   fi
-  printf ' %s%-8s%s %s\n' "$COLOR_BOLD" ArgoCD "$COLOR_RESET" "https://argocd.$d/applications/argocd/$name"
-  if [ -n "${KSTACK_DEMO:-}" ]; then
-    printf ' %s%-8s%s %s %s(demo copy: put it in helm/apps/ of your fork)%s\n' "$COLOR_BOLD" Files "$COLOR_RESET" "$dir" "$COLOR_DIM" "$COLOR_RESET"
-  else
-    printf ' %s%-8s%s %s %s(in your fork: edit, git push)%s\n' "$COLOR_BOLD" Files "$COLOR_RESET" "$dir" "$COLOR_DIM" "$COLOR_RESET"
-  fi
   return $rc
 }
 

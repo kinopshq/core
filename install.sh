@@ -699,6 +699,9 @@ wait_apps() {
   # Terminal: one line per app, redrawn in place when a status changes. CI/pipe: one line per change.
   local comps=$1 resync=${2:-} header=${3:-} timeout=${ARGOCD_TIMEOUT%s} app_names app app_count=0 name_width=8 start=$SECONDS
   app_names="app-of-apps $comps"
+  if [ "${4:-}" = only ]; then   # first-app: just these apps
+    app_names=$comps
+  fi
   for app in $app_names; do
     app_count=$((app_count + 1))
     if [ "${#app}" -gt "$name_width" ]; then
@@ -747,6 +750,7 @@ wait_apps() {
         */Degraded)     icon="${COLOR_WARN}⚠${COLOR_RESET}" status=degraded; not_ready=$((not_ready + 1)) ;;
         ""|/|*/)        icon="${COLOR_DIM}◌${COLOR_RESET}" status=pending; not_ready=$((not_ready + 1)) ;;
         */Healthy)      icon="${COLOR_DIM}◌${COLOR_RESET}" status=syncing; not_ready=$((not_ready + 1)) ;;
+        */Missing)      icon="${COLOR_DIM}◌${COLOR_RESET}" status=deploying; not_ready=$((not_ready + 1)) ;;
         *)              icon="${COLOR_DIM}◌${COLOR_RESET}" status=$(tr '[:upper:]' '[:lower:]' <<<"${status#*/}")
                         not_ready=$((not_ready + 1)) ;;
       esac
@@ -1168,6 +1172,7 @@ first_app() {
     cat <<EOF
 app-template:
   controller:
+    replicas: 1
     containers:
       main:
         image:
@@ -1241,7 +1246,7 @@ EOF
       (.spec.source.kustomize.patches[] | select(.target.name == null) | .patch) |= (from_json
         | (.[] | select(.path == "/spec/template/spec/source/helm/valuesObject") | .value.global.gatewayHosts) = (strenv(L) | from_json)
         | to_json(0))' "$APP"
-    kubectl apply -f "$APP" >/dev/null
+    kubectl apply -f "$APP" >/dev/null 2>&1 || kubectl apply -f "$APP" >/dev/null
     if [ "$route" = y ]; then   # the platform ApplicationSet passes it on to traefik: wait for it (resynced below)
       t=$SECONDS
       until kubectl -n argocd get application traefik -o jsonpath='{.spec.source.helm.valuesObject.global.gatewayHosts}' \
@@ -1254,18 +1259,20 @@ EOF
       "metadata": {"name": strenv(N), "namespace": "argocd", "finalizers": .metadata.finalizers},
       "spec": (.spec | .source.repoURL = strenv(R) | .source.targetRevision = strenv(B) | .source.path = strenv(P)
         | .source.helm.releaseName = strenv(N) | .source.helm.valuesObject = load(strenv(V)) | .destination.namespace = strenv(N))}' \
-      "$ROOT/argocd/applications/apps/appset.yaml" | kubectl apply -f - >/dev/null
+      "$ROOT/argocd/applications/apps/appset.yaml" >"$dir/.application.yaml"
+    kubectl apply -f "$dir/.application.yaml" >/dev/null 2>&1 || kubectl apply -f "$dir/.application.yaml" >/dev/null
+    rm -f "$dir/.application.yaml"
     resync=1   # the components' spec changed (gatewayHosts): wait_apps syncs them
     step GitOps "applied $name (demo: nothing pushed)"
   fi
 
-  printf -v header ' %s%s' "$name" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
+  printf -v header ' Deploying %s%s' "$name" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
   if [ -z "$TTY" ]; then
     printf '%s\n' "$header"
   fi
-  wait_apps "$apps" "$resync" "$header" || rc=1
+  wait_apps "$apps" "$resync" "$header" only || rc=1
   flush_warns
-  printf '\n'
+  if [ "$rc" -eq 0 ]; then rule "$name is live"; else rule "$name"; fi
   if [ "$route" = y ]; then
     printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" "https://$host"
   else

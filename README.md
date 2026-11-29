@@ -56,6 +56,8 @@ $EDITOR helm/apps/my-app/values.yaml    # image, port, host
 git add helm/apps/my-app && git commit -m "feat: add my-app" && git push
 ```
 
+Or let the installer write, push and deploy it: `./install.sh first-app` (also asked at the end of the install).
+
 More: [docs/BOOTSTRAP-APP.md](docs/BOOTSTRAP-APP.md)
 
 ### 2. From your own repo

@@ -671,12 +671,16 @@ YAML
 SYNCED=""
 resync_changed() {
   local app pending=0
+  # yq has no if/then/else (jq only) and older v4 has no tostring: print "name generation busy" and join in bash
+  local name gen busy
   for app in $(kubectl -n argocd get applications -o json 2>/dev/null | yq -p json -r '.items[]
       | select(.status.operationState.syncResult.source != null)
       | select(.operation != null
                or (.spec.source | to_json(0)) != (.status.operationState.syncResult.source | to_json(0)))
-      | .metadata.name + "@" + (.metadata.generation | tostring)
-        + (if .operation != null or .status.operationState.phase == "Running" then "=busy" else "" end)'); do
+      | [.metadata.name, .metadata.generation, (.operation != null or .status.operationState.phase == "Running")]
+      | @tsv' | while read -r name gen busy; do
+        if [ "$busy" = true ]; then echo "$name@$gen=busy"; else echo "$name@$gen"; fi
+      done); do
     if [[ "$app" == *=busy ]]; then
       pending=$((pending + 1))
     elif [[ " $SYNCED " != *" $app "* ]]; then

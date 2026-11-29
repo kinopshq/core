@@ -131,17 +131,32 @@ version() {
   printf '%s' "$v"
 }
 header() {
-  local v
+  local v i pre='' art grad
   v=$(version)
-  printf '\n%s' "$COLOR_TITLE"
-  cat <<'BANNER'
-    __ __ _____   ______  ____  _____
-   / //_//  _/ | / / __ \/ __ \/ ___/
-  / ,<   / //  |/ / / / / /_/ /\__ \
- / /| |_/ // /|  / /_/ / ____/___/ /
-/_/ |_/___/_/ |_/\____/_/    /____/
-BANNER
-  printf '%s        %s%s%s\n\n' "$COLOR_RESET" "$COLOR_DIM" "$(printf '%s' "$PACK" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')${v:+ ${v}}" "$COLOR_RESET"
+  art=(
+    '    __ __ _____   ______  ____  _____'
+    '   / //_//  _/ | / / __ \/ __ \/ ___/'
+    '  / ,<   / //  |/ / / / / /_/ /\__ \'
+    ' / /| |_/ // /|  / /_/ / ____/___/ /'
+    '/_/ |_/___/_/ |_/\____/_/    /____/'
+  )
+  # Gradient of the 3 pack colors (Community teal, AI Platform blue, Enterprise indigo), 256 colors unless truecolor
+  grad=('' '' '' '' '')
+  if [ -n "$COLOR_RESET" ]; then
+    case "${COLORTERM:-}" in
+      truecolor | 24bit) pre='38;2;' grad=('79;209;197' '91;202;220' '103;194;242' '134;187;247' '165;180;252') ;;
+      *) pre='38;5;' grad=(80 74 75 111 147) ;;
+    esac
+  fi
+  printf '\n'
+  for i in 0 1 2 3 4; do
+    if [ -n "${grad[$i]}" ]; then
+      printf '\033[1;%s%sm%s%s\n' "$pre" "${grad[$i]}" "${art[$i]}" "$COLOR_RESET"
+    else
+      printf '%s\n' "${art[$i]}"
+    fi
+  done
+  printf '        %s%s%s\n\n' "$COLOR_DIM" "$(printf '%s' "$PACK" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')${v:+ · ${v}}" "$COLOR_RESET"
 }
 # How to run this installer from the user's shell (try.sh / scripts/install.sh set KSTACK_PWD)
 self_cmd() {

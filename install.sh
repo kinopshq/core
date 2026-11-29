@@ -1153,7 +1153,7 @@ first_app() {
   # helm/apps/<name>/: the example, with your image, port and route
   dir=$ROOT/helm/apps/$name
   mkdir -p "$dir"
-  cp "$ROOT/$EXAMPLE/Chart.yaml" "$ROOT/$EXAMPLE/values.yaml" "$dir/"
+  cp "$ROOT/$EXAMPLE/Chart.yaml" "$dir/"
   N="$name" C="Your first app (install.sh first-app), copied from $EXAMPLE" \
     yq -i '.name = strenv(N) | . head_comment = strenv(C)' "$dir/Chart.yaml"
   comment="$image, no URL. To expose it: add \"$name\" to global.gatewayHosts (cluster.yaml), route.main.enabled: true"
@@ -1161,15 +1161,41 @@ first_app() {
     comment="$image at https://$host (\"$label\" is in global.gatewayHosts, cluster.yaml)"
     L="$label" yq -i '.global.gatewayHosts |= ((. // []) + [strenv(L)] | unique)' "$CONFIG"
   fi
-  R="$repo" T="$tag" P="$port" S="https-${label:-$name}" E="$route" C="$comment" yq -i '
-    . head_comment = strenv(C) |
-    .["app-template"].controller.containers.main.image.repository = strenv(R) |
-    .["app-template"].controller.containers.main.image.tag = strenv(T) |
-    .["app-template"].controller.containers.main.image.tag style = "double" |
-    .["app-template"].service.main.ports.http.port = (strenv(P) | tonumber) |
-    .["app-template"].route.main.enabled = (strenv(E) == "y") |
-    .["app-template"].route.main.parentRefs[0].sectionName = strenv(S) |
-    .["app-template"].route.main.rules[0].backendRefs[0].port = (strenv(P) | tonumber)' "$dir/values.yaml"
+  # values.yaml: the strict minimum, your image and its Service (+ the HTTPRoute if asked).
+  # No probes (the chart's default TCP probes break apps like postgres), no resources.
+  {
+    printf '# %s\n' "$comment"
+    cat <<EOF
+app-template:
+  controller:
+    containers:
+      main:
+        image:
+          repository: $repo
+          tag: "$tag"
+        probes:
+          liveness: {enabled: false}
+          readiness: {enabled: false}
+          startup: {enabled: false}
+  service:
+    main:
+      ports:
+        http:
+          port: $port
+EOF
+    if [ "$route" = y ]; then
+      cat <<EOF
+  route:
+    main:
+      enabled: true
+      kind: HTTPRoute
+      parentRefs:
+        - {group: gateway.networking.k8s.io, kind: Gateway, name: traefik, namespace: traefik, sectionName: https-$label}
+      rules:
+        - backendRefs: [{identifier: main, port: $port}]
+EOF
+    fi
+  } >"$dir/values.yaml"
 
   apps=$name
   if [ "$route" = y ]; then

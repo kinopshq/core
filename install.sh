@@ -140,12 +140,12 @@ header() {
     ' / /| |_/ // /|  / /_/ / ____/___/ /'
     '/_/ |_/___/_/ |_/\____/_/    /____/'
   )
-  # Gradient of the 3 pack colors (Community teal, AI Platform blue, Enterprise indigo), 256 colors unless truecolor
+  # Gradient of the 3 pack colors (Enterprise indigo, AI Platform blue, Community teal), 256 colors unless truecolor
   grad=('' '' '' '' '')
   if [ -n "$COLOR_RESET" ]; then
     case "${COLORTERM:-}" in
-      truecolor | 24bit) pre='38;2;' grad=('79;209;197' '91;202;220' '103;194;242' '134;187;247' '165;180;252') ;;
-      *) pre='38;5;' grad=(80 74 75 111 147) ;;
+      truecolor | 24bit) pre='38;2;' grad=('165;180;252' '134;187;247' '103;194;242' '91;202;220' '79;209;197') ;;
+      *) pre='38;5;' grad=(147 111 75 74 80) ;;
     esac
   fi
   printf '\n'

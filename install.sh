@@ -681,18 +681,13 @@ resync_changed() {
       | @tsv' | while read -r name gen busy; do
         if [ "$busy" = true ]; then echo "$name@$gen=busy"; else echo "$name@$gen"; fi
       done); do
-    # first-app (RESYNC_ONLY): the other components are synced too, but not waited for
-    local wait=1
-    if [ -n "${RESYNC_ONLY:-}" ] && [[ " $RESYNC_ONLY " != *" ${app%@*} "* ]]; then
-      wait=0
-    fi
     if [[ "$app" == *=busy ]]; then
-      pending=$((pending + wait))
+      pending=$((pending + 1))
     elif [[ " $SYNCED " != *" $app "* ]]; then
       kubectl -n argocd patch application "${app%@*}" --type merge \
         -p '{"operation":{"initiatedBy":{"username":"kinops-install"},"sync":{"prune":true}}}' >/dev/null 2>&1 || true
       SYNCED+=" $app"
-      pending=$((pending + wait))
+      pending=$((pending + 1))
     fi
   done
   [ "$pending" -eq 0 ]
@@ -704,11 +699,8 @@ wait_apps() {
   # Terminal: one line per app, redrawn in place when a status changes. CI/pipe: one line per change.
   local comps=$1 resync=${2:-} header=${3:-} timeout=${ARGOCD_TIMEOUT%s} app_names app app_count=0 name_width=8 start=$SECONDS
   app_names="app-of-apps $comps"
-  local need_clean=5
   if [ "${4:-}" = only ]; then   # first-app: just these apps
     app_names=$comps
-    RESYNC_ONLY=$comps
-    need_clean=2
   fi
   for app in $app_names; do
     app_count=$((app_count + 1))
@@ -779,7 +771,7 @@ wait_apps() {
       prev_screen=$screen
       drawn_lines=$(( app_count + 1 ))
     fi
-    if [ "$not_ready" -eq 0 ] && { [ -z "$resync" ] || [ "$clean" -ge "$need_clean" ]; }; then
+    if [ "$not_ready" -eq 0 ] && { [ -z "$resync" ] || [ "$clean" -ge 5 ]; }; then
       break
     fi
     if [ "${timeout:-0}" -gt 0 ] && [ "$elapsed" -ge "$timeout" ]; then

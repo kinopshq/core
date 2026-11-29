@@ -61,9 +61,23 @@ fi
 
 # QUIET=1 (install): details only with KSTACK_VERBOSE=1; warnings and errors are always shown.
 # BUSY_LINE=1: a "busy" line is on screen without its newline; the next message replaces it.
-QUIET="" BUSY_LINE=""
+# BUSY_PID: the background timer redrawing the busy line; STEP_START: when the current step began ($SECONDS).
+QUIET="" BUSY_LINE="" BUSY_PID="" STEP_START=""
 verbose() { [ -z "$QUIET" ] || [ -n "${KSTACK_VERBOSE:-}" ]; }
+# duration SECONDS: "42 s" or "2 min 05 s"
+duration() {
+  if [ "$1" -lt 60 ]; then
+    printf '%s s' "$1"
+  else
+    printf '%s min %02d s' $(( $1 / 60 )) $(( $1 % 60 ))
+  fi
+}
 clear_busy_line() {
+  if [ -n "$BUSY_PID" ]; then
+    kill "$BUSY_PID" 2>/dev/null || true
+    wait "$BUSY_PID" 2>/dev/null || true
+    BUSY_PID=""
+  fi
   if [ -n "$BUSY_LINE" ]; then
     printf '\r\033[K'
     BUSY_LINE=""
@@ -107,16 +121,32 @@ die() {
   printf '%s[kinops] ERROR:%s %s\n' "$COLOR_FATAL" "$COLOR_STDERR_RESET" "$*" >&2
   exit 1
 }
-# busy NAME TEXT: shown while a step runs (terminal only); step NAME TEXT: the step's final line
+# busy NAME TEXT: shown while a step runs, with a live timer (terminal only)
+# step NAME TEXT: the step's final line, with its duration when busy started it
 busy() {
+  STEP_START=$SECONDS
   [ -n "$TTY" ] || return 0
   clear_busy_line
+  local start=$SECONDS
   printf ' %s◌%s %-12s %s' "$COLOR_DIM" "$COLOR_RESET" "$1" "$2"
   BUSY_LINE=1
+  (
+    # stops by itself if the installer is gone (Ctrl+C, error)
+    while sleep 1 && kill -0 "$$" 2>/dev/null; do
+      printf '\r\033[K %s◌%s %-12s %s %s%s%s' "$COLOR_DIM" "$COLOR_RESET" "$1" "$2" \
+        "$COLOR_DIM" "$(duration $(( SECONDS - start )))" "$COLOR_RESET"
+    done
+  ) &
+  BUSY_PID=$!
 }
 step() {
   clear_busy_line
-  printf ' %s✓%s %-12s %s\n' "$COLOR_OK" "$COLOR_RESET" "$1" "$2"
+  local took=""
+  if [ -n "$STEP_START" ]; then
+    took=" ${COLOR_DIM}($(duration $(( SECONDS - STEP_START ))))${COLOR_RESET}"
+    STEP_START=""
+  fi
+  printf ' %s✓%s %-12s %s%s\n' "$COLOR_OK" "$COLOR_RESET" "$1" "$2" "$took"
 }
 # rule TITLE: a section title, "─── TITLE ─────" (50 columns)
 rule() {
@@ -581,7 +611,7 @@ install() {
     step Cilium "installed, nodes Ready"
   fi
 
-  busy ArgoCD "installing (Helm, then self-managed)..."
+  busy ArgoCD "installing, takes ~2 min..."
   # The HTTPRoute needs the Gateway API CRDs, installed later by the traefik component:
   # ArgoCD creates it when it takes itself over
   helm_bootstrap argocd argocd --set argo-cd.server.httproute.enabled=false
@@ -619,10 +649,14 @@ YAML
 
   flush_warns
   rule Deploy
-  printf ' %s apps%s\n' "$app_count" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
+  local header
+  printf -v header ' %s apps%s' "$app_count" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
+  if [ -z "$TTY" ]; then
+    printf '%s\n' "$header"   # terminal: wait_apps draws it, with the elapsed time
+  fi
   trap 'clear_busy_line; printf "\n\n Stopped waiting: ArgoCD keeps deploying (kubectl -n argocd get applications)\n"; summary; exit 0' INT
   local rc=0
-  wait_apps "$comps" "$resync" || rc=1
+  wait_apps "$comps" "$resync" "$header" || rc=1
   trap - INT
   summary
   return $rc
@@ -656,7 +690,7 @@ wait_apps() {
   # ArgoCD deploys every app in parallel; this shows each app's status until all are ready (no time limit by
   # default, ARGOCD_TIMEOUT=<seconds> to cap it). Ctrl+C is safe: ArgoCD keeps deploying.
   # Terminal: one line per app, redrawn in place when a status changes. CI/pipe: one line per change.
-  local comps=$1 resync=${2:-} timeout=${ARGOCD_TIMEOUT%s} app_names app app_count=0 name_width=8 start=$SECONDS
+  local comps=$1 resync=${2:-} header=${3:-} timeout=${ARGOCD_TIMEOUT%s} app_names app app_count=0 name_width=8 start=$SECONDS
   app_names="app-of-apps $comps"
   for app in $app_names; do
     app_count=$((app_count + 1))
@@ -666,24 +700,32 @@ wait_apps() {
   done
   local rc=0 prev_screen="" drawn_lines=0 elapsed=0 index argocd_status status screen line icon not_ready
   local -a last_status=()
-  local clean=0
+  local clean=0 tick=0 poll
   while :; do
-    # Re-run: done after 5 polls in a row with nothing to sync (app-of-apps updates the ApplicationSets,
-    # which then update their Applications)
-    if [ -n "$resync" ]; then
-      if resync_changed; then
-        clean=$((clean + 1))
-      else
-        clean=0
+    # Terminal: redraw every second (timer), ask ArgoCD every 2 s. CI/pipe: every 2 s.
+    poll=$(( tick % 2 == 0 || ${#TTY} == 0 ))
+    tick=$((tick + 1))
+    if [ "$poll" -eq 1 ]; then
+      # Re-run: done after 5 polls in a row with nothing to sync (app-of-apps updates the ApplicationSets,
+      # which then update their Applications)
+      if [ -n "$resync" ]; then
+        if resync_changed; then
+          clean=$((clean + 1))
+        else
+          clean=0
+        fi
       fi
+      # One line per Application, "<name>=<sync>/<health>" (e.g. "traefik=Synced/Healthy").
+      # A leading newline lets us find "\n<name>=" for each app below, without a grep per app.
+      argocd_status=$'\n'$(kubectl -n argocd get applications \
+        -o jsonpath='{range .items[*]}{.metadata.name}={.status.sync.status}/{.status.health.status}{"\n"}{end}' \
+        2>/dev/null || true)
     fi
-    # One line per Application, "<name>=<sync>/<health>" (e.g. "traefik=Synced/Healthy").
-    # A leading newline lets us find "\n<name>=" for each app below, without a grep per app.
-    argocd_status=$'\n'$(kubectl -n argocd get applications \
-      -o jsonpath='{range .items[*]}{.metadata.name}={.status.sync.status}/{.status.health.status}{"\n"}{end}' \
-      2>/dev/null || true)
     elapsed=$(( SECONDS - start ))
     screen=""
+    if [ -n "$TTY" ]; then
+      printf -v screen '%s %s(%s)%s\033[K\n' "$header" "$COLOR_DIM" "$(duration "$elapsed")" "$COLOR_RESET"
+    fi
     not_ready=0
     index=0
     for app in $app_names; do
@@ -716,7 +758,7 @@ wait_apps() {
       fi
       printf '%s' "$screen"
       prev_screen=$screen
-      drawn_lines=$app_count
+      drawn_lines=$(( app_count + 1 ))
     fi
     if [ "$not_ready" -eq 0 ] && { [ -z "$resync" ] || [ "$clean" -ge 5 ]; }; then
       break
@@ -725,7 +767,11 @@ wait_apps() {
       rc=1
       break
     fi
-    sleep 2
+    if [ -n "$TTY" ]; then
+      sleep 1
+    else
+      sleep 2
+    fi
   done
   if [ "$rc" -eq 0 ]; then
     printf ' %s✓%s All apps ready (%s min %s s)\n' "$COLOR_OK" "$COLOR_RESET" $(( elapsed / 60 )) $(( elapsed % 60 ))

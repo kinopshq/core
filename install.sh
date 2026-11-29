@@ -699,10 +699,18 @@ wait_apps() {
   # Terminal: one line per app, redrawn in place when a status changes. CI/pipe: one line per change.
   local comps=$1 resync=${2:-} header=${3:-} timeout=${ARGOCD_TIMEOUT%s} app_names app app_count=0 name_width=8 start=$SECONDS
   app_names="app-of-apps $comps"
-  if [ "${4:-}" = only ]; then   # first-app: just these apps
+  local hidden=""
+  if [ "${4:-}" = only ]; then   # first-app: one line, its app; the others (traefik) are waited for, not shown
     app_names=$comps
+    hidden=" ${comps% *} "
+    if [ "$hidden" = " $comps " ]; then
+      hidden=""
+    fi
   fi
   for app in $app_names; do
+    if [[ "$hidden" == *" $app "* ]]; then
+      continue
+    fi
     app_count=$((app_count + 1))
     if [ "${#app}" -gt "$name_width" ]; then
       name_width=${#app}
@@ -738,6 +746,7 @@ wait_apps() {
     fi
     not_ready=0
     index=0
+    local hidden_pending=0
     for app in $app_names; do
       index=$((index + 1))
       status=""
@@ -754,6 +763,17 @@ wait_apps() {
         *)              icon="${COLOR_DIM}◌${COLOR_RESET}" status=$(tr '[:upper:]' '[:lower:]' <<<"${status#*/}")
                         not_ready=$((not_ready + 1)) ;;
       esac
+      if [ -n "$hidden" ]; then   # first-app: its app starts while Traefik adds its HTTPS listener
+        if [[ "$hidden" == *" $app "* ]]; then
+          if [ "$status" != ready ]; then
+            hidden_pending=1
+          fi
+          continue
+        fi
+        if [ "$status" = degraded ] || { [ "$status" = ready ] && [ "$hidden_pending" -eq 1 ]; }; then
+          icon="${COLOR_DIM}◌${COLOR_RESET}" status=starting
+        fi
+      fi
       if [ -n "$TTY" ]; then
         printf -v line '   %s %-*s %s\033[K\n' "$icon" "$name_width" "$app" "$status"
         screen+=$line

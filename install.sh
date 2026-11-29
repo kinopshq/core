@@ -61,9 +61,23 @@ fi
 
 # QUIET=1 (install): details only with KSTACK_VERBOSE=1; warnings and errors are always shown.
 # BUSY_LINE=1: a "busy" line is on screen without its newline; the next message replaces it.
-QUIET="" BUSY_LINE=""
+# BUSY_PID: the background timer redrawing the busy line; STEP_START: when the current step began ($SECONDS).
+QUIET="" BUSY_LINE="" BUSY_PID="" STEP_START=""
 verbose() { [ -z "$QUIET" ] || [ -n "${KSTACK_VERBOSE:-}" ]; }
+# duration SECONDS: "42 s" or "2 min 05 s"
+duration() {
+  if [ "$1" -lt 60 ]; then
+    printf '%s s' "$1"
+  else
+    printf '%s min %02d s' $(( $1 / 60 )) $(( $1 % 60 ))
+  fi
+}
 clear_busy_line() {
+  if [ -n "$BUSY_PID" ]; then
+    kill "$BUSY_PID" 2>/dev/null || true
+    wait "$BUSY_PID" 2>/dev/null || true
+    BUSY_PID=""
+  fi
   if [ -n "$BUSY_LINE" ]; then
     printf '\r\033[K'
     BUSY_LINE=""
@@ -107,16 +121,32 @@ die() {
   printf '%s[kinops] ERROR:%s %s\n' "$COLOR_FATAL" "$COLOR_STDERR_RESET" "$*" >&2
   exit 1
 }
-# busy NAME TEXT: shown while a step runs (terminal only); step NAME TEXT: the step's final line
+# busy NAME TEXT: shown while a step runs, with a live timer (terminal only)
+# step NAME TEXT: the step's final line, with its duration when busy started it
 busy() {
+  STEP_START=$SECONDS
   [ -n "$TTY" ] || return 0
   clear_busy_line
+  local start=$SECONDS
   printf ' %s◌%s %-12s %s' "$COLOR_DIM" "$COLOR_RESET" "$1" "$2"
   BUSY_LINE=1
+  (
+    # stops by itself if the installer is gone (Ctrl+C, error)
+    while sleep 1 && kill -0 "$$" 2>/dev/null; do
+      printf '\r\033[K %s◌%s %-12s %s %s%s%s' "$COLOR_DIM" "$COLOR_RESET" "$1" "$2" \
+        "$COLOR_DIM" "$(duration $(( SECONDS - start )))" "$COLOR_RESET"
+    done
+  ) &
+  BUSY_PID=$!
 }
 step() {
   clear_busy_line
-  printf ' %s✓%s %-12s %s\n' "$COLOR_OK" "$COLOR_RESET" "$1" "$2"
+  local took=""
+  if [ -n "$STEP_START" ]; then
+    took=" ${COLOR_DIM}($(duration $(( SECONDS - STEP_START ))))${COLOR_RESET}"
+    STEP_START=""
+  fi
+  printf ' %s✓%s %-12s %s%s\n' "$COLOR_OK" "$COLOR_RESET" "$1" "$2" "$took"
 }
 # rule TITLE: a section title, "─── TITLE ─────" (50 columns)
 rule() {
@@ -581,7 +611,7 @@ install() {
     step Cilium "installed, nodes Ready"
   fi
 
-  busy ArgoCD "installing (Helm, then self-managed)..."
+  busy ArgoCD "installing, takes ~2 min..."
   # The HTTPRoute needs the Gateway API CRDs, installed later by the traefik component:
   # ArgoCD creates it when it takes itself over
   helm_bootstrap argocd argocd --set argo-cd.server.httproute.enabled=false
@@ -709,6 +739,10 @@ wait_apps() {
         last_status[index]=$status
       fi
     done
+    if [ -n "$TTY" ]; then
+      printf -v line '   %s%s%s\033[K\n' "$COLOR_DIM" "$(duration "$elapsed")" "$COLOR_RESET"
+      screen+=$line
+    fi
     # Terminal: move the cursor back up and redraw all the lines, only when something changed
     if [ -n "$TTY" ] && [ "$screen" != "$prev_screen" ]; then
       if [ "$drawn_lines" -gt 0 ]; then
@@ -716,7 +750,7 @@ wait_apps() {
       fi
       printf '%s' "$screen"
       prev_screen=$screen
-      drawn_lines=$app_count
+      drawn_lines=$(( app_count + 1 ))
     fi
     if [ "$not_ready" -eq 0 ] && { [ -z "$resync" ] || [ "$clean" -ge 5 ]; }; then
       break

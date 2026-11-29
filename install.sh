@@ -133,6 +133,7 @@ version() {
 header() {
   local v i pre='' art grad
   v=$(version)
+  # shellcheck disable=SC1003 # trailing backslashes are part of the ASCII art
   art=(
     '    __ __ _____   ______  ____  _____'
     '   / //_//  _/ | / / __ \/ __ \/ ___/'

@@ -133,7 +133,15 @@ version() {
 header() {
   local v
   v=$(version)
-  printf '\n %skinops%s · %s%s\n\n' "$COLOR_BOLD" "$COLOR_RESET" "$PACK" "${v:+ ${v}}"
+  printf '\n%s' "$COLOR_TITLE"
+  cat <<'BANNER'
+    __ __ _____   ______  ____  _____
+   / //_//  _/ | / / __ \/ __ \/ ___/
+  / ,<   / //  |/ / / / / /_/ /\__ \
+ / /| |_/ // /|  / /_/ / ____/___/ /
+/_/ |_/___/_/ |_/\____/_/    /____/
+BANNER
+  printf '%s        %s%s%s\n\n' "$COLOR_RESET" "$COLOR_DIM" "$(printf '%s' "$PACK" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')${v:+ · ${v}}" "$COLOR_RESET"
 }
 # How to run this installer from the user's shell (try.sh / scripts/install.sh set KSTACK_PWD)
 self_cmd() {

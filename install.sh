@@ -1057,6 +1057,7 @@ push_fork() {
 # clone (helm/apps/<name>/, never pushed), and one Application renders that example from our repo with these
 # values (helm.valuesObject). No terminal and no KSTACK_FIRST_APP: skipped.
 EXAMPLE=examples/app-template/frontend
+FIRST_APP_IMAGE=pihole/pihole:2026.11.0@sha256:66c798d79a95c2691f280329c3611dba1746117c61c9f331907ca35a06a52778   # web UI on port 80
 # confirm CURRENT "Question" y|n: a yes/no question ([Y/n] or [y/N]). CURRENT (an env var) answers it,
 # so does the default with KSTACK_YES=1 or without a terminal.
 confirm() {
@@ -1087,9 +1088,9 @@ ask_valid() {
     answer=""
   done
 }
-# repo/image:tag, optional registry (with a port): traefik/whoami:v1.10, nginx:1.27, ghcr.io/me/app:1.0
+# repo/image:tag[@sha256:digest], optional registry (with a port): traefik/whoami:v1.10, nginx:1.27, ghcr.io/me/app:1.0
 check_image() {
-  local re='^[a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$'
+  local re='^[a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}(@sha256:[a-f0-9]{64})?$'
   [[ "$1" =~ $re ]] || { echo "'$1' is not repo/image:tag (e.g. traefik/whoami:v1.10)"; return 1; }
 }
 check_port() {
@@ -1140,9 +1141,10 @@ first_app() {
     return 0
   fi
   kubectl -n argocd get applicationset apps >/dev/null 2>&1 || die "no ArgoCD apps ApplicationSet: install first ($(self_cmd))"
-  image=$(ask_valid "${KSTACK_APP_IMAGE:-}" "Container image, repo/image:tag" "" check_image) || exit 1
-  repo=${image%:*}
-  tag=${image##*:}
+  image=$(ask_valid "${KSTACK_APP_IMAGE:-}" "Container image, repo/image:tag" "$FIRST_APP_IMAGE" check_image) || exit 1
+  repo=${image%@*}
+  repo=${repo%:*}
+  tag=${image#"$repo:"}   # keeps @sha256:... (the chart writes repository:tag)
   port=$(ask_valid "${KSTACK_APP_PORT:-}" "Port the app listens on" 80 check_port) || exit 1
   name=${repo##*/}
   name=${name//[._]/-}

@@ -1140,7 +1140,15 @@ first_app() {
     printf ' Later: %s\n' "$later"
     return 0
   fi
-  kubectl -n argocd get applicationset apps >/dev/null 2>&1 || die "no ArgoCD apps ApplicationSet: install first ($(self_cmd))"
+  # the demo applies the app itself; a real install needs the "apps" ApplicationSet to pick up the push
+  local need=applicationset/apps install_cmd
+  install_cmd="$(self_cmd)"
+  if [ -n "${KSTACK_DEMO:-}" ]; then
+    need=application/app-of-apps
+    install_cmd="curl -fsSL https://raw.githubusercontent.com/kinopshq/core/main/scripts/try.sh | bash"
+  fi
+  kubectl -n argocd get "$need" >/dev/null 2>&1 \
+    || die "kinops is not installed on $(kubectl config current-context 2>/dev/null): install it first ($install_cmd)"
   image=$(ask_valid "${KSTACK_APP_IMAGE:-}" "Container image, repo/image:tag" "$FIRST_APP_IMAGE" check_image) || exit 1
   repo=${image%@*}
   repo=${repo%:*}

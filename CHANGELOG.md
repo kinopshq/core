@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.4](https://github.com/kinopshq/core/compare/v0.5.3...v0.5.4) (2026-11-29)
+
+
+### Features
+
+* **install:** show the kubectl context and ask before installing ([#154](https://github.com/kinopshq/core/issues/154)) ([2a53d28](https://github.com/kinopshq/core/commit/2a53d2809ef5591ddb521eb611f5901f831b1e58))
+
 ## [0.5.3](https://github.com/kinopshq/core/compare/v0.5.2...v0.5.3) (2026-11-29)
 
 

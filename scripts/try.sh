@@ -140,7 +140,8 @@ REF="$REF" PATCHES="$patches" yq -i '
 ' argocd/app-of-apps.yaml
 
 # ---------------------------------------------------------------- install, next steps, then your first app
-if [ "${1:-}" != first-app ]; then
+# "first-app" on a cluster without the demo (new cluster): install it first
+if [ "${1:-}" != first-app ] || ! kubectl -n argocd get application app-of-apps >/dev/null 2>&1; then
   KSTACK_DEMO=1 KSTACK_PWD=$KSTACK_PWD bash install.sh install || exit $?
   raw=https://raw.githubusercontent.com/kinopshq/core/main/scripts
   # section TITLE WIDTH: "─── TITLE ─────" (WIDTH dashes after the title)

@@ -3,6 +3,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/kinopshq/core/main/scripts/try.sh | bash
 #   curl -fsSL https://raw.githubusercontent.com/kinopshq/core/main/scripts/try.sh | bash -s uninstall
 #     removes everything the demo created (volumes included, asks first), then ~/kinops-try
+#   curl -fsSL https://raw.githubusercontent.com/kinopshq/core/main/scripts/try.sh | bash -s first-app
+#     deploys your own image (also asked at the end; KSTACK_FIRST_APP, KSTACK_APP_*: see install.sh)
 # Uses the public repo on main (ArgoCD follows main; pin a release with KSTACK_REF=vX.Y.Z),
 # <node-ip>.sslip.io and self-signed certs. For real use: https://raw.githubusercontent.com/kinopshq/core/main/scripts/install.sh
 # Overrides: KSTACK_IP, KSTACK_REF, KSTACK_ALLOWED_IPS. Requires kubectl, helm, git (yq is fetched if missing).
@@ -99,12 +101,22 @@ if [ -z "$allowed" ]; then
 fi
 A="$allowed" yq -i '.global.platformAccess.allowedIPs = (strenv(A) | split(",") | map(sub(" "; "")) | map(select(. != "")))' cluster.yaml
 allowed_json=$(yq -o=json -I=0 '.global.platformAccess.allowedIPs' cluster.yaml)
+# Apps added by "first-app" (helm/apps/<name>/, never pushed) keep their HTTPS listener on a re-run
+for f in helm/apps/*/values.yaml; do
+  [ -f "$f" ] || continue
+  S=$(yq -r '.["app-template"].route.main | select(.enabled) | .parentRefs[0].sectionName // ""' "$f")
+  if [ -n "$S" ]; then
+    S=${S#https-} yq -i '.global.gatewayHosts |= ((. // []) + [strenv(S)] | unique)' cluster.yaml
+  fi
+done
+hosts_json=$(yq -o=json -I=0 '.global.gatewayHosts' cluster.yaml)
 # k3s & co already run a metrics-server: do not deploy ours
 if [ -n "$(kubectl -n kube-system get deploy metrics-server -o jsonpath='{.spec.selector.matchLabels.k8s-app}' 2>/dev/null)" ]; then
   yq -i 'del(.spec.generators[0].list.elements[] | select(.app == "metrics-server"))' "$APPSET"
 fi
 # Kustomize patches applied by the root Application to the ApplicationSets it creates (JSON patches):
 #   - every ApplicationSet: its apps follow $REF and get global.domain = <ip>.sslip.io + global.platformAccess
+#     + global.gatewayHosts
 #   - "apps": its Git generator reads $REF
 #   - "platform": the component list edited above (metrics-server maybe removed)
 components=$(yq -o=json -I=0 '.spec.generators[0].list.elements' "$APPSET")
@@ -112,7 +124,7 @@ patches=$(cat <<YAML
 - target: {kind: ApplicationSet}
   patch:
     - {op: replace, path: /spec/template/spec/source/targetRevision, value: "$REF"}
-    - {op: add, path: /spec/template/spec/source/helm/valuesObject, value: {global: {domain: "$dom", platformAccess: {allowedIPs: $allowed_json}}}}
+    - {op: add, path: /spec/template/spec/source/helm/valuesObject, value: {global: {domain: "$dom", platformAccess: {allowedIPs: $allowed_json}, gatewayHosts: $hosts_json}}}
 - target: {kind: ApplicationSet, name: apps}
   patch:
     - {op: replace, path: /spec/generators/0/git/revision, value: "$REF"}
@@ -127,16 +139,23 @@ REF="$REF" PATCHES="$patches" yq -i '
   .spec.source.kustomize.patches = (strenv(PATCHES) | from_yaml | (.. style="") | .[].patch |= to_json)
 ' argocd/app-of-apps.yaml
 
-# ---------------------------------------------------------------- install, then next steps
-KSTACK_DEMO=1 KSTACK_PWD=$KSTACK_PWD bash install.sh install || exit $?
-raw=https://raw.githubusercontent.com/kinopshq/core/main/scripts
-# section TITLE WIDTH: "─── TITLE ─────" (WIDTH dashes after the title)
-section() {
-  local dashes
-  dashes=$(printf '%*s' "$2" '')
-  printf '\n %s─── %s %s%s\n' "$COLOR_DIM" "$1" "${dashes// /─}" "$COLOR_RESET"
-}
-section "Next steps" 39
-printf ' %-16s %s\n' "1. Real install" "curl -fsSL $raw/install.sh | bash" "2. More packs" "https://kinops.dev"
-section Remove 43
-printf ' %s\n' "curl -fsSL $raw/try.sh | bash -s uninstall"
+# ---------------------------------------------------------------- install, next steps, then your first app
+if [ "${1:-}" != first-app ]; then
+  KSTACK_DEMO=1 KSTACK_PWD=$KSTACK_PWD bash install.sh install || exit $?
+  raw=https://raw.githubusercontent.com/kinopshq/core/main/scripts
+  # section TITLE WIDTH: "─── TITLE ─────" (WIDTH dashes after the title)
+  section() {
+    local dashes
+    dashes=$(printf '%*s' "$2" '')
+    printf '\n %s─── %s %s%s\n' "$COLOR_DIM" "$1" "${dashes// /─}" "$COLOR_RESET"
+  }
+  section "Next steps" 39
+  printf ' %-16s %s\n' "1. Real install" "curl -fsSL $raw/install.sh | bash" "2. More packs" "https://kinops.dev"
+  section Remove 43
+  printf ' %s\n' "curl -fsSL $raw/try.sh | bash -s uninstall"
+fi
+# install.sh asks "Deploy your first app?" (KSTACK_FIRST_APP), unless that is what you ran
+if [ "${1:-}" = first-app ]; then
+  KSTACK_FIRST_APP=${KSTACK_FIRST_APP:-y}
+fi
+KSTACK_FIRST_APP=${KSTACK_FIRST_APP:-} KSTACK_DEMO=1 KSTACK_PWD=$KSTACK_PWD exec bash install.sh first-app

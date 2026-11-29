@@ -6,6 +6,7 @@
 #   ./install.sh doctor      check the cluster and the repo
 #   ./install.sh uninstall   remove everything the platform created, volumes included (asks first; keeps CRDs)
 #   ./install.sh password argocd|infisical|grafana   print a login (once its app is deployed)
+#   ./install.sh first-app   deploy your own image (also asked at the end of the install)
 # KSTACK_VERBOSE=1 shows every step in detail.
 # Everything it uses is in Git, nothing is generated:
 #   cluster.yaml             your settings (domain, TLS...), passed to every chart
@@ -13,6 +14,7 @@
 #   argocd/applications/platform/appset.yaml   components + namespace: comment out an entry to disable it
 # After that, ArgoCD applies whatever you push.
 # Non-interactive: KSTACK_DOMAIN, KSTACK_EMAIL, KSTACK_IP, KSTACK_ALLOWED_IPS, KSTACK_CILIUM, KSTACK_YES=1 (KSTACK_REPO/KSTACK_BRANCH: default = this clone).
+# First app: KSTACK_FIRST_APP=y KSTACK_APP_IMAGE=repo/image:tag [KSTACK_APP_PORT KSTACK_APP_NAME KSTACK_APP_ROUTE=y|n KSTACK_APP_HOST].
 # Optional environment variables (secrets, never stored in Git):
 #   GIT_USERNAME / GIT_TOKEN          private GitOps repo (HTTPS)
 #   DNS01_API_TOKEN                   if global.tls.issuer=letsencrypt-dns01
@@ -28,6 +30,7 @@
 #   7. app-of-apps        Git credential (if GIT_TOKEN), then the root Application: ArgoCD deploys every component
 #   8. wait_apps          each app's status until all are Synced/Healthy
 #   9. summary            URLs and logins (saved to kstack-access.txt, no passwords)
+#  10. first_app          optional: your image in helm/apps/<name>/, pushed, deployed by ArgoCD
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -212,11 +215,11 @@ is_public_repo() {
   esac
 }
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    doctor|install|configure|uninstall)
+    doctor|install|configure|uninstall|first-app)
       CMD=$1
       ;;
     password)
@@ -1022,16 +1025,230 @@ setup() {
       *) die "nothing pushed. Your edited fork is in $ROOT: push it, then run ./install.sh there" ;;
     esac
   fi
+  push_fork "$branch" "kinops: my settings (domain $dom)" cluster.yaml argocd
+  ok "pushed: $(git -C "$ROOT" log -1 --format='%h %s')"
+}
+# push_fork BRANCH MESSAGE PATH...: commit PATHs, push to the fork (GIT_USERNAME/GIT_TOKEN if set)
+push_fork() {
+  local branch=$1 message=$2 auth=()
+  shift 2
+  git -C "$ROOT" add -- "$@"
   git -C "$ROOT" -c user.name="${GIT_AUTHOR_NAME:-kinops}" -c user.email="${GIT_AUTHOR_EMAIL:-kinops@localhost}" \
-    commit -qm "kinops: my settings (domain $dom)" -- cluster.yaml argocd || die "git commit failed"
-  local auth=()
+    commit -qm "$message" -- "$@" || die "git commit failed"
   if [ -n "${GIT_TOKEN:-}" ]; then
     auth=(-c "http.extraheader=Authorization: Basic $(printf '%s:%s' "${GIT_USERNAME:-git}" "$GIT_TOKEN" | b64)")
   fi
   # ${auth[@]+...}: expands to nothing when auth is empty (bash 3.2 + set -u)
   git -C "$ROOT" ${auth[@]+"${auth[@]}"} push -q origin "HEAD:$branch" \
-    || die "push failed (write access to $origin? set GIT_USERNAME/GIT_TOKEN). Your edited fork is in $ROOT"
-  ok "pushed: $(git -C "$ROOT" log -1 --format='%h %s')"
+    || die "push failed (write access to $(repo)? set GIT_USERNAME/GIT_TOKEN). Your edited fork is in $ROOT"
+}
+
+# ---------------------------------------------------------------- first app (end of install, or ./install.sh first-app)
+# Your image as an app: helm/apps/<name>/ = a copy of examples/app-template/frontend with your image, port and host,
+# pushed to your fork; the apps ApplicationSet deploys it. try.sh has no fork to push to: same files, kept in its
+# clone (helm/apps/<name>/, never pushed), and one Application renders that example from our repo with these
+# values (helm.valuesObject). No terminal and no KSTACK_FIRST_APP: skipped.
+EXAMPLE=examples/app-template/frontend
+# confirm CURRENT "Question" y|n: a yes/no question ([Y/n] or [y/N]). CURRENT (an env var) answers it,
+# so does the default with KSTACK_YES=1 or without a terminal.
+confirm() {
+  local answer=$1 hint='[y/N]'
+  [ "$3" = n ] || hint='[Y/n]'
+  if [ -z "$answer" ] && [ -z "${KSTACK_YES:-}" ] && can_prompt; then
+    read -r -p "  ${COLOR_PROMPT}$2${COLOR_STDERR_RESET} $hint: " answer </dev/tty || true
+  fi
+  case "${answer:-$3}" in
+    y|Y|yes|true|1) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+# ask_valid CURRENT "Question" DEFAULT CHECK: ask again until "CHECK <answer>" passes (it prints why not).
+# Without a terminal (or with KSTACK_YES=1) a bad answer is fatal.
+ask_valid() {
+  local answer=$1 why
+  while :; do
+    answer=$(ask "$answer" "$2" "$3")
+    if why=$("$4" "$answer"); then
+      printf '%s' "$answer"
+      return 0
+    fi
+    if [ -n "${KSTACK_YES:-}" ] || ! can_prompt; then
+      die "$2: $why"
+    fi
+    printf '  %s%s%s\n' "$COLOR_FATAL" "$why" "$COLOR_STDERR_RESET" >&2
+    answer=""
+  done
+}
+# repo/image:tag, optional registry (with a port): traefik/whoami:v1.10, nginx:1.27, ghcr.io/me/app:1.0
+check_image() {
+  local re='^[a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$'
+  [[ "$1" =~ $re ]] || { echo "'$1' is not repo/image:tag (e.g. traefik/whoami:v1.10)"; return 1; }
+}
+check_port() {
+  local re='^[0-9]{1,5}$'
+  if [[ "$1" =~ $re ]] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]; then
+    return 0
+  fi
+  echo "'$1' is not a port (1-65535)"
+  return 1
+}
+# The name is also the namespace and the ArgoCD application: not one of the platform's
+check_name() {
+  local re='^[a-z0-9]([-a-z0-9]{0,51}[a-z0-9])?$'
+  [[ "$1" =~ $re ]] || { echo "'$1': lowercase letters, digits and -, 53 characters max"; return 1; }
+  case "$1" in
+    default|kube-*) echo "'$1' is a Kubernetes namespace"; return 1 ;;
+  esac
+  if [ -e "$ROOT/helm/apps/$1" ] || component_enabled "$1" "$(enabled_components)" \
+     || yq -r '.spec.generators[0].list.elements[].namespace' "$APPSET" | grep -qx -- "$1"; then
+    echo "'$1' is taken (helm/apps/$1, a component or its namespace)"
+    return 1
+  fi
+}
+# The Gateway has one HTTPS listener per global.gatewayHosts entry: <entry>.<domain>
+check_host() {
+  local d label re='^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+  d=$(cfg .global.domain)
+  label=${1%".$d"}
+  if [ "$label" = "$1" ] || ! [[ "$label" =~ $re ]]; then
+    echo "'$1' must be <name>.$d (<name>: lowercase letters, digits and -)"
+    return 1
+  fi
+  if L="$label" yq -e '.global.gatewayHosts // [] | any_c(. == strenv(L))' "$CONFIG" >/dev/null 2>&1; then
+    echo "$1 is taken (\"$label\" is already in global.gatewayHosts, $CONFIG)"
+    return 1
+  fi
+}
+first_app() {
+  local d later image repo tag port name route=n host="" label="" dir comment apps resync="" header t rc=0
+  d=$(cfg .global.domain)
+  later="$(self_cmd) first-app"
+  if [ -n "${KSTACK_DEMO:-}" ]; then
+    later="curl -fsSL https://raw.githubusercontent.com/kinopshq/core/main/scripts/try.sh | bash -s first-app"
+  fi
+  rule "Your first app"
+  if ! confirm "${KSTACK_FIRST_APP:-}" "Deploy your first app?" n; then
+    printf ' Later: %s\n' "$later"
+    return 0
+  fi
+  kubectl -n argocd get applicationset apps >/dev/null 2>&1 || die "no ArgoCD apps ApplicationSet: install first ($(self_cmd))"
+  image=$(ask_valid "${KSTACK_APP_IMAGE:-}" "Container image, repo/image:tag" "" check_image) || exit 1
+  repo=${image%:*}
+  tag=${image##*:}
+  port=$(ask_valid "${KSTACK_APP_PORT:-}" "Port the app listens on" 80 check_port) || exit 1
+  name=${repo##*/}
+  name=${name//[._]/-}
+  name=${name:0:53}
+  name=$(ask_valid "${KSTACK_APP_NAME:-}" "App name" "${name%-}" check_name) || exit 1
+  if confirm "${KSTACK_APP_ROUTE:-}" "Expose it over HTTPS (HTTPRoute)?" y; then
+    route=y
+    host=$(ask_valid "${KSTACK_APP_HOST:-}" "Host" "$name.$d" check_host) || exit 1
+    label=${host%".$d"}
+  fi
+
+  # helm/apps/<name>/: the example, with your image, port and route
+  dir=$ROOT/helm/apps/$name
+  mkdir -p "$dir"
+  cp "$ROOT/$EXAMPLE/Chart.yaml" "$ROOT/$EXAMPLE/values.yaml" "$dir/"
+  N="$name" C="Your first app (install.sh first-app), copied from $EXAMPLE" \
+    yq -i '.name = strenv(N) | . head_comment = strenv(C)' "$dir/Chart.yaml"
+  comment="$image, no URL. To expose it: add \"$name\" to global.gatewayHosts (cluster.yaml), route.main.enabled: true"
+  if [ "$route" = y ]; then
+    comment="$image at https://$host (\"$label\" is in global.gatewayHosts, cluster.yaml)"
+    L="$label" yq -i '.global.gatewayHosts |= ((. // []) + [strenv(L)] | unique)' "$CONFIG"
+  fi
+  R="$repo" T="$tag" P="$port" S="https-${label:-$name}" E="$route" C="$comment" yq -i '
+    . head_comment = strenv(C) |
+    .["app-template"].controller.containers.main.image.repository = strenv(R) |
+    .["app-template"].controller.containers.main.image.tag = strenv(T) |
+    .["app-template"].controller.containers.main.image.tag style = "double" |
+    .["app-template"].service.main.ports.http.port = (strenv(P) | tonumber) |
+    .["app-template"].route.main.enabled = (strenv(E) == "y") |
+    .["app-template"].route.main.parentRefs[0].sectionName = strenv(S) |
+    .["app-template"].route.main.rules[0].backendRefs[0].port = (strenv(P) | tonumber)' "$dir/values.yaml"
+
+  apps=$name
+  if [ "$route" = y ]; then
+    apps="traefik $name"   # its Gateway gets the HTTPS listener
+  fi
+  if [ -z "${KSTACK_DEMO:-}" ]; then
+    local paths=("helm/apps/$name") sha st synced=0
+    if [ "$route" = y ]; then
+      paths+=(cluster.yaml)
+    fi
+    busy GitOps "pushing helm/apps/$name..."
+    push_fork "$(rev)" "feat: first app $name ($image)" "${paths[@]}"
+    sha=$(git -C "$ROOT" rev-parse HEAD)
+    # ArgoCD polls Git every 3 min: refresh now. Traefik first: the app is only reachable once its listener is there.
+    kubectl -n argocd annotate applicationset apps argocd.argoproj.io/application-set-refresh=true --overwrite >/dev/null 2>&1 || true
+    if [ "$route" = y ]; then
+      t=$SECONDS
+      while [ $(( SECONDS - t )) -lt 180 ]; do
+        if [ $(( (SECONDS - t) % 30 )) -lt 2 ]; then   # ArgoCD may have read Git just before the push
+          kubectl -n argocd annotate application traefik argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1 || true
+        fi
+        # "<revision> <sync status> <operation in progress>"
+        st=$(kubectl -n argocd get application traefik \
+          -o jsonpath='{.status.sync.revision} {.status.sync.status} {.operation.sync}' 2>/dev/null) || st=""
+        case "$st" in
+          "$sha Synced ") break ;;
+          "$sha OutOfSync ")   # the platform ApplicationSet (RollingSync) has no auto-sync: sync it (3 tries)
+            if [ "$synced" -lt 3 ]; then
+              kubectl -n argocd patch application traefik --type merge \
+                -p '{"operation":{"initiatedBy":{"username":"kinops-install"},"sync":{"prune":true}}}' >/dev/null 2>&1 || true
+              synced=$((synced + 1))
+            fi ;;
+        esac
+        sleep 2
+      done
+    fi
+    step GitOps "pushed $(git -C "$ROOT" log -1 --format='%h %s')"
+  else
+    # Demo: the root Application gives every component global.gatewayHosts (with the new host, same list as try.sh),
+    # then one Application like the apps ApplicationSet makes, with the example from our repo + these values
+    busy GitOps "applying $name..."
+    L=$(yq -o=json -I=0 '.global.gatewayHosts' "$CONFIG") yq -i '
+      (.spec.source.kustomize.patches[] | select(.target.name == null) | .patch) |= (from_json
+        | (.[] | select(.path == "/spec/template/spec/source/helm/valuesObject") | .value.global.gatewayHosts) = (strenv(L) | from_json)
+        | to_json(0))' "$APP"
+    kubectl apply -f "$APP" >/dev/null
+    if [ "$route" = y ]; then   # the platform ApplicationSet passes it on to traefik: wait for it (resynced below)
+      t=$SECONDS
+      until kubectl -n argocd get application traefik -o jsonpath='{.spec.source.helm.valuesObject.global.gatewayHosts}' \
+          2>/dev/null | grep -q "\"$label\"" || [ $(( SECONDS - t )) -ge 120 ]; do
+        sleep 2
+      done
+    fi
+    N="$name" R="$(repo)" B="$(rev)" P="$EXAMPLE" V="$dir/values.yaml" yq '.spec.template | {
+      "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
+      "metadata": {"name": strenv(N), "namespace": "argocd", "finalizers": .metadata.finalizers},
+      "spec": (.spec | .source.repoURL = strenv(R) | .source.targetRevision = strenv(B) | .source.path = strenv(P)
+        | .source.helm.releaseName = strenv(N) | .source.helm.valuesObject = load(strenv(V)) | .destination.namespace = strenv(N))}' \
+      "$ROOT/argocd/applications/apps/appset.yaml" | kubectl apply -f - >/dev/null
+    resync=1   # the components' spec changed (gatewayHosts): wait_apps syncs them
+    step GitOps "applied $name (demo: nothing pushed)"
+  fi
+
+  printf -v header ' %s%s' "$name" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
+  if [ -z "$TTY" ]; then
+    printf '%s\n' "$header"
+  fi
+  wait_apps "$apps" "$resync" "$header" || rc=1
+  flush_warns
+  printf '\n'
+  if [ "$route" = y ]; then
+    printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" "https://$host"
+  else
+    printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" \
+      "kubectl -n $name port-forward svc/$name 8080:$port  ->  http://localhost:8080"
+  fi
+  printf ' %s%-8s%s %s\n' "$COLOR_BOLD" ArgoCD "$COLOR_RESET" "https://argocd.$d/applications/argocd/$name"
+  if [ -n "${KSTACK_DEMO:-}" ]; then
+    printf ' %s%-8s%s %s %s(demo copy: put it in helm/apps/ of your fork)%s\n' "$COLOR_BOLD" Files "$COLOR_RESET" "$dir" "$COLOR_DIM" "$COLOR_RESET"
+  else
+    printf ' %s%-8s%s %s %s(in your fork: edit, git push)%s\n' "$COLOR_BOLD" Files "$COLOR_RESET" "$dir" "$COLOR_DIM" "$COLOR_RESET"
+  fi
+  return $rc
 }
 
 # ---------------------------------------------------------------- uninstall
@@ -1161,8 +1378,9 @@ uninstall() {
 command -v yq >/dev/null 2>&1 || die "yq (mikefarah, v4) is required"
 case "$CMD" in
   doctor) doctor ;;
-  install) header; setup; QUIET=1; install ;;
-  configure) header; setup force; QUIET=1; install ;;
+  install) header; setup; QUIET=1; install; [ -n "${KSTACK_DEMO:-}" ] || first_app ;;   # try.sh asks it last
+  configure) header; setup force; QUIET=1; install; first_app ;;
+  first-app) KSTACK_FIRST_APP=${KSTACK_FIRST_APP-y}; first_app ;;   # asked for: no "Deploy?" question
   uninstall) uninstall ;;
   password) password "$PW_APP" ;;
 esac

@@ -700,22 +700,27 @@ wait_apps() {
   done
   local rc=0 prev_screen="" drawn_lines=0 elapsed=0 index argocd_status status screen line icon not_ready
   local -a last_status=()
-  local clean=0
+  local clean=0 tick=0 poll
   while :; do
-    # Re-run: done after 5 polls in a row with nothing to sync (app-of-apps updates the ApplicationSets,
-    # which then update their Applications)
-    if [ -n "$resync" ]; then
-      if resync_changed; then
-        clean=$((clean + 1))
-      else
-        clean=0
+    # Terminal: redraw every second (timer), ask ArgoCD every 2 s. CI/pipe: every 2 s.
+    poll=$(( tick % 2 == 0 || ${#TTY} == 0 ))
+    tick=$((tick + 1))
+    if [ "$poll" -eq 1 ]; then
+      # Re-run: done after 5 polls in a row with nothing to sync (app-of-apps updates the ApplicationSets,
+      # which then update their Applications)
+      if [ -n "$resync" ]; then
+        if resync_changed; then
+          clean=$((clean + 1))
+        else
+          clean=0
+        fi
       fi
+      # One line per Application, "<name>=<sync>/<health>" (e.g. "traefik=Synced/Healthy").
+      # A leading newline lets us find "\n<name>=" for each app below, without a grep per app.
+      argocd_status=$'\n'$(kubectl -n argocd get applications \
+        -o jsonpath='{range .items[*]}{.metadata.name}={.status.sync.status}/{.status.health.status}{"\n"}{end}' \
+        2>/dev/null || true)
     fi
-    # One line per Application, "<name>=<sync>/<health>" (e.g. "traefik=Synced/Healthy").
-    # A leading newline lets us find "\n<name>=" for each app below, without a grep per app.
-    argocd_status=$'\n'$(kubectl -n argocd get applications \
-      -o jsonpath='{range .items[*]}{.metadata.name}={.status.sync.status}/{.status.health.status}{"\n"}{end}' \
-      2>/dev/null || true)
     elapsed=$(( SECONDS - start ))
     screen=""
     if [ -n "$TTY" ]; then
@@ -762,7 +767,11 @@ wait_apps() {
       rc=1
       break
     fi
-    sleep 2
+    if [ -n "$TTY" ]; then
+      sleep 1
+    else
+      sleep 2
+    fi
   done
   if [ "$rc" -eq 0 ]; then
     printf ' %s✓%s All apps ready (%s min %s s)\n' "$COLOR_OK" "$COLOR_RESET" $(( elapsed / 60 )) $(( elapsed % 60 ))

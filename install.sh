@@ -4,7 +4,8 @@
 #   ./install.sh             configure if needed, then install (default)
 #   ./install.sh configure   ask the questions again, commit, push, install
 #   ./install.sh doctor      check the cluster and the repo
-#   ./install.sh uninstall   remove everything the platform created, volumes included (asks first; keeps CRDs)
+#   ./install.sh uninstall   remove, through ArgoCD, what kinops created, volumes included (asks first;
+#                            keeps CRDs and the namespaces kinops did not create)
 #   ./install.sh password argocd|infisical|grafana   print a login (once its app is deployed)
 #   ./install.sh first-app   deploy your own image (also asked at the end of the install)
 # KSTACK_VERBOSE=1 shows every step in detail.
@@ -387,6 +388,7 @@ doctor() {
       fi
     fi
     gateway_crds_check
+    namespaces_check || fail=1
   fi
 
   # Git repo followed by ArgoCD
@@ -517,7 +519,82 @@ helm_bootstrap() {
 }
 
 
-ensure_ns() { kubectl create namespace "$1" --dry-run=client -o yaml | kubectl apply -f - >/dev/null; }
+# ensure_ns NS: create it (if needed) with the kinops label: uninstall deletes it
+ensure_ns() {
+  kubectl get namespace "$1" >/dev/null 2>&1 || kubectl create namespace "$1" >/dev/null
+  kubectl label namespace "$1" kinops.dev/managed=true --overwrite >/dev/null
+}
+
+# ---------------------------------------------------------------- namespace ownership
+# Every namespace kinops creates has the label kinops.dev/managed=true (ApplicationSets: managedNamespaceMetadata,
+# install.sh: ensure_ns). uninstall deletes only those; install stops if a component's namespace exists without it.
+NS_LABEL=kinops.dev/managed
+# Namespaces of the components: the platform ApplicationSet list + helm/apps/* (kube-system excluded)
+kinops_namespaces() {
+  local d
+  {
+    yq -r '.spec.generators[0].list.elements[].namespace' "$APPSET"
+    for d in "$ROOT"/helm/apps/*/; do
+      if [ -d "$d" ]; then
+        basename "$d"
+      fi
+    done
+  } | { grep -vx kube-system || true; } | sort -u
+}
+# Older kinops installs (no label yet): the namespaces its Applications deploy to. Ours = an ArgoCD running our
+# app-of-apps; then argocd + the destination of every Application made by an ApplicationSet.
+OLD_NS=""
+scan_old_install() {
+  OLD_NS=$(kubectl -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}|{.spec.destination.namespace}|{.metadata.ownerReferences[0].kind}{"\n"}{end}' 2>/dev/null \
+    | awk -F'|' '$1 == "app-of-apps" {ours = 1} $3 == "ApplicationSet" {ns[$2] = 1}
+                 END {if (ours) {print "argocd"; for (n in ns) print n}}') || true
+}
+# ns_owner NS: none (no such namespace), kinops (label, or deployed by an older kinops) or foreign.
+# Call scan_old_install first.
+ns_owner() {
+  local label
+  if ! label=$(kubectl get ns "$1" -o jsonpath='{.metadata.labels.kinops\.dev/managed}' 2>/dev/null); then
+    echo none
+  elif [ "$label" = true ] || grep -qx -- "$1" <<<"$OLD_NS"; then
+    echo kinops
+  else
+    echo foreign
+  fi
+}
+# Pre-flight (doctor): a component's namespace that already exists and is not kinops' stops the install
+namespaces_check() {
+  local n apps fail=0
+  scan_old_install
+  for n in $(kinops_namespaces); do
+    [ "$(ns_owner "$n")" = foreign ] || continue
+    apps=$(N="$n" yq -r '[.spec.generators[0].list.elements[] | select(.namespace == strenv(N)) | .app] | join(", ")' "$APPSET")
+    if [ -n "$apps" ]; then
+      apps="component $apps: remove its entry in $APPSET"
+    else
+      apps="your app: remove $ROOT/helm/apps/$n"
+    fi
+    ko "namespace $n already exists and was not created by kinops.
+     To install, either: $apps, or rename/remove your namespace $n"
+    fail=1
+  done
+  if [ "$fail" -eq 0 ]; then
+    ok "component namespaces: free or created by kinops"
+  fi
+  return "$fail"
+}
+# Re-run on a cluster installed by an older kinops: its namespaces get the label
+label_namespaces() {
+  local n
+  scan_old_install
+  for n in $(kinops_namespaces); do
+    if [ "$(ns_owner "$n")" = kinops ] \
+       && [ "$(kubectl get ns "$n" -o jsonpath='{.metadata.labels.kinops\.dev/managed}')" != true ]; then
+      kubectl label ns "$n" "$NS_LABEL=true" --overwrite >/dev/null
+      ok "namespace $n: label $NS_LABEL=true added (installed by an older kinops)"
+    fi
+  done
+  return 0
+}
 
 # ensure_secret ns name [type] key=value...  (never overwrites an existing secret)
 ensure_secret() {
@@ -601,6 +678,7 @@ install() {
   log "Pack $PACK -> ArgoCD will deploy: $(tr '\n' ' ' <<<"$comps")"
   busy Checks "cluster, Git repo..."
   doctor || die "checks failed: fix the problems above (details: ./install.sh doctor)"
+  label_namespaces
   bootstrap_secrets "$comps"
   internal_dns
   step Checks "cluster OK, Git repo reachable"
@@ -617,6 +695,7 @@ install() {
   busy ArgoCD "installing, takes ~2 min..."
   # The HTTPRoute needs the Gateway API CRDs, installed later by the traefik component:
   # ArgoCD creates it when it takes itself over
+  ensure_ns argocd
   helm_bootstrap argocd argocd --set argo-cd.server.httproute.enabled=false
   step ArgoCD installed
   log "  UI now (no ingress needed): kubectl -n argocd port-forward svc/argocd-server 8080:443  ->  https://localhost:8080"
@@ -1142,6 +1221,11 @@ check_name() {
     echo "'$1' is taken (helm/apps/$1, a component or its namespace)"
     return 1
   fi
+  scan_old_install
+  if [ "$(ns_owner "$1")" = foreign ]; then
+    echo "namespace '$1' already exists and was not created by kinops: pick another name"
+    return 1
+  fi
 }
 # The Gateway has one HTTPS listener per global.gatewayHosts entry: <entry>.<domain>
 check_host() {
@@ -1352,7 +1436,6 @@ deploy_demo() {
 # ---------------------------------------------------------------- uninstall
 # Removes everything the platform created, deterministically (does not depend on ArgoCD pruning:
 # ArgoCD manages itself and can take itself down first). Asks first: the data in the volumes is lost.
-# Kept: CRDs (deleting one deletes its objects in the whole cluster) and Cilium (the cluster's CNI).
 # delete_objects "<components>" NAMESPACE RESOURCE...: objects of these components (NAMESPACE empty = cluster-wide),
 # found by their ArgoCD tracking annotation or their Helm instance label
 delete_objects() {
@@ -1366,111 +1449,263 @@ delete_objects() {
     done < <(kubectl ${ns:+-n "$ns"} get "$r" -o jsonpath='{range .items[*]}{.metadata.name}|{.metadata.annotations.argocd\.argoproj\.io/tracking-id}|{.metadata.labels.app\.kubernetes\.io/instance}{"\n"}{end}' 2>/dev/null)
   done
 }
-uninstall() {
-  local releases=() namespaces=() existing=() first=() d r n o comps answer corefile
-  local operators=(cert-manager cnpg-system external-secrets openebs)
-  kubectl version --request-timeout=10s >/dev/null 2>&1 || die "no reachable cluster in the current kubectl context"
-  # Components and their namespaces: the platform ApplicationSet list + helm/apps/*
-  while read -r r; do releases+=("$r"); done < <(yq -r '.spec.generators[0].list.elements[].app' "$APPSET" | grep -vx cilium)
-  while read -r n; do namespaces+=("$n"); done < <(yq -r '.spec.generators[0].list.elements[].namespace' "$APPSET" \
-    | grep -vx kube-system | sort -u)
-  for d in "$ROOT"/helm/apps/*/; do
-    if [ -d "$d" ]; then
-      namespaces+=("$(basename "$d")")
-      releases+=("$(basename "$d")")
+# orphan_app NAME: remove an Application without deleting its resources (no finalizer: ArgoCD keeps them)
+orphan_app() {
+  kubectl -n argocd patch application "$1" --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1 || return 0
+  kubectl -n argocd delete application "$1" --ignore-not-found --wait=true --timeout=60s >/dev/null 2>&1 || true
+}
+# delete_apps TITLE TIMEOUT APP...: delete Applications through ArgoCD (their finalizer: ArgoCD deletes their
+# resources first) and wait until they are gone. After TIMEOUT seconds: warn, drop their finalizer (the
+# resources left are deleted with their namespace).
+delete_apps() {
+  local title=$1 timeout=$2 start=$SECONDS app present
+  shift 2
+  [ $# -gt 0 ] || return 0
+  local left=("$@") still=() total=$#
+  busy "$title" "deleting $total apps through ArgoCD (it deletes their workloads)..."
+  kubectl -n argocd delete applications "$@" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  while :; do
+    present=$(kubectl -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null) || true
+    still=()
+    for app in "${left[@]}"; do
+      if grep -qx -- "$app" <<<"$present"; then
+        still+=("$app")
+      else
+        clear_busy_line
+        printf '   %s✓%s %-20s deleted %s(%s)%s\n' "$COLOR_OK" "$COLOR_RESET" "$app" \
+          "$COLOR_DIM" "$(duration $(( SECONDS - start )))" "$COLOR_RESET"
+      fi
+    done
+    if [ ${#still[@]} -eq 0 ]; then
+      break
+    fi
+    if [ ${#still[@]} -ne ${#left[@]} ]; then
+      busy "$title" "waiting for ${still[*]}..."
+      STEP_START=$start
+    fi
+    left=("${still[@]}")
+    if [ $(( SECONDS - start )) -ge "$timeout" ]; then
+      warn "$title: ${left[*]} still not deleted after ${timeout}s (kubectl -n argocd get applications):" \
+        "what is left goes with the namespaces"
+      for app in "${left[@]}"; do
+        orphan_app "$app"
+      done
+      break
+    fi
+    sleep 2
+  done
+  STEP_START=$start
+  step "$title" "$(( total - ${#still[@]} ))/$total deleted through ArgoCD"
+}
+# ns_leftovers NS...: what is still in these namespaces (KSTACK_VERBOSE=1)
+ns_leftovers() {
+  local n
+  [ -n "${KSTACK_VERBOSE:-}" ] || return 0
+  for n in "$@"; do
+    if kubectl get ns "$n" >/dev/null 2>&1; then
+      log "  left in $n: $(kubectl -n "$n" get pods --no-headers 2>/dev/null | grep -c .) pods," \
+        "$(kubectl -n "$n" get pvc --no-headers 2>/dev/null | grep -c .) PVCs" \
+        "[$(kubectl -n "$n" get pvc -o jsonpath='{.items[*].metadata.name}' 2>/dev/null)]," \
+        "$(kubectl -n "$n" get secrets --no-headers 2>/dev/null | grep -c .) secrets," \
+        "$(kubectl -n "$n" get configmaps --no-headers 2>/dev/null | grep -c .) configmaps"
+    else
+      log "  left in $n: namespace gone"
     fi
   done
+}
+# Removes, through ArgoCD, what kinops created; asks first. Only the namespaces kinops created are deleted
+# (label kinops.dev/managed=true, or deployed by an older kinops). Kept: CRDs (deleting one deletes its
+# objects in the whole cluster), Cilium (the cluster's CNI) and every other namespace.
+uninstall() {
+  local releases=() comps answer corefile r n o app ns owner line opt
+  local owned=() kept=() workload_ns=() apps_work=() apps_ops=() apps_orphan=() volumes=() crds=()
+  local operators=" cert-manager cnpg-system external-secrets openebs "
+  local timeout=${KSTACK_UNINSTALL_TIMEOUT:-300}   # seconds per phase
+  kubectl version --request-timeout=10s >/dev/null 2>&1 || die "no reachable cluster in the current kubectl context"
+  # Components: the platform ApplicationSet list + helm/apps/*
+  while read -r r; do releases+=("$r"); done < <(enabled_components | grep -vx cilium)
   comps=$(printf '%s\n' "${releases[@]}")
 
-  # 0. Show what goes away, then ask (KSTACK_YES=1: no question)
-  for n in "${namespaces[@]}"; do
-    if kubectl get ns "$n" >/dev/null 2>&1; then
-      existing+=("$n")
-    fi
+  # Namespaces kinops created, decided now (the Applications of an older install still exist)
+  scan_old_install
+  for n in $(kinops_namespaces); do
+    case $(ns_owner "$n") in
+      kinops) owned+=("$n") ;;
+      foreign) kept+=("$n") ;;
+    esac
   done
+  for n in ${owned[@]+"${owned[@]}"}; do
+    [[ "$operators" == *" $n "* ]] || workload_ns+=("$n")
+  done
+  # Applications made by the ApplicationSets: deleted through ArgoCD, workloads first, operators last.
+  # argocd, app-of-apps, cilium and Applications not made by an ApplicationSet: removed, resources kept.
+  while IFS='|' read -r app ns owner; do
+    case "$app" in
+      ""|argocd|app-of-apps|cilium) continue ;;
+    esac
+    if [ "$owner" != ApplicationSet ]; then
+      apps_orphan+=("$app")
+    elif [[ "$operators" == *" $ns "* ]]; then
+      apps_ops+=("$app")
+    else
+      apps_work+=("$app")
+    fi
+  done < <(kubectl -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}|{.spec.destination.namespace}|{.metadata.ownerReferences[0].kind}{"\n"}{end}' 2>/dev/null)
+
+  # 0. Show what goes away, then ask (KSTACK_YES=1: no question)
   log "This deletes, on $(kubectl config current-context):"
   # One row per namespace: its pods and its volumes (PVCs: their data is lost)
   printf '    %s%-22s %6s %6s %10s%s\n' "$COLOR_BOLD" NAMESPACE PODS PVCS STORAGE "$COLOR_RESET"
-  for n in ${existing[@]+"${existing[@]}"}; do
+  for n in ${owned[@]+"${owned[@]}"}; do
     printf '    %-22s %6s %s\n' "$n" "$(kubectl -n "$n" get pods --no-headers 2>/dev/null | grep -c .)" \
       "$(kubectl -n "$n" get pvc --no-headers -o custom-columns=S:.spec.resources.requests.storage 2>/dev/null \
         | awk '{v=$1+0; if ($1 ~ /Mi$/) v/=1024; if ($1 ~ /Ti$/) v*=1024; n++; t+=v}
                END {if (n) printf "%6d %8.1fGi", n, t; else printf "%6d %10s", 0, "-"}')"
   done
-  if [ ${#existing[@]} -eq 0 ]; then
+  if [ ${#owned[@]} -eq 0 ]; then
     printf '    %-22s\n' none
   fi
   printf '    + ArgoCD, its Applications and the cluster-wide objects of the components\n'
-  printf '    %skept: CRDs, Cilium%s\n' "$COLOR_DIM" "$COLOR_RESET"
+  for n in ${kept[@]+"${kept[@]}"}; do
+    printf '    %skept: namespace %s (not created by kinops)%s\n' "$COLOR_DIM" "$n" "$COLOR_RESET"
+  done
+  if [ ${#apps_orphan[@]} -gt 0 ]; then
+    printf '    %skept: the resources of the Applications %s (not made by kinops)%s\n' \
+      "$COLOR_DIM" "${apps_orphan[*]}" "$COLOR_RESET"
+  fi
+  printf '    %skept: CRDs, Cilium, your other namespaces%s\n' "$COLOR_DIM" "$COLOR_RESET"
   answer=$(ask "${KSTACK_YES:+yes}" "Delete all of this? yes/no" no)
   case "$answer" in
     y|Y|yes) ;;
     *) die "nothing removed" ;;
   esac
 
-  # 1. Stop ArgoCD: no controller left to re-create or prune anything, then orphan every
-  #    Application (finalizers cleared, workloads stay) and remove ArgoCD itself.
-  log "removing ArgoCD"
-  kubectl -n argocd scale deploy argocd-applicationset-controller --replicas=0 >/dev/null 2>&1 || true
-  kubectl -n argocd scale statefulset argocd-application-controller --replicas=0 >/dev/null 2>&1 || true
-  for o in $(kubectl -n argocd get applications,applicationsets,appprojects -o name 2>/dev/null); do
+  # 1. Nothing may re-create an Application: app-of-apps (it re-creates the ApplicationSets), then the
+  #    ApplicationSets (orphan: their Applications stay, deleted below). Then argocd (ArgoCD keeps running),
+  #    cilium and the Applications not made by kinops: removed, their resources kept.
+  busy ArgoCD "stopping app-of-apps and the ApplicationSets..."
+  orphan_app app-of-apps
+  kubectl -n argocd delete applicationsets --all --cascade=orphan --wait=true --timeout=60s >/dev/null 2>&1 || true
+  for o in argocd cilium ${apps_orphan[@]+"${apps_orphan[@]}"}; do
+    orphan_app "$o"
+  done
+  # No more auto-sync (self-heal would undo the annotations below)
+  for o in ${apps_work[@]+"${apps_work[@]}"} ${apps_ops[@]+"${apps_ops[@]}"}; do
+    kubectl -n argocd patch application "$o" --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}' >/dev/null 2>&1 || true
+  done
+  # CRDs stay: ArgoCD keeps, when it deletes an app, what has Delete=false (restored once ArgoCD is gone)
+  while IFS='|' read -r o opt; do
+    kubectl annotate crd "$o" --overwrite "argocd.argoproj.io/sync-options=${opt:+$opt,}Delete=false" >/dev/null 2>&1 \
+      && crds+=("$o|$opt")
+  done < <(kubectl get crd -o jsonpath='{range .items[*]}{.metadata.name}|{.metadata.annotations.argocd\.argoproj\.io/tracking-id}|{.metadata.annotations.argocd\.argoproj\.io/sync-options}{"\n"}{end}' 2>/dev/null \
+    | awk -F'|' '$2 != "" && $3 !~ /Delete=false/ {print $1 "|" $3}')
+  if [ "$(kubectl -n argocd get statefulset argocd-application-controller -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" != 1 ] \
+     && [ $(( ${#apps_work[@]} + ${#apps_ops[@]} )) -gt 0 ]; then
+    warn "the ArgoCD application controller is not running: its apps go with their namespaces"
+    timeout=0
+  fi
+  step ArgoCD "app-of-apps and ApplicationSets removed"
+
+  # 2. The workload apps, through ArgoCD. Then the volumes left in their namespaces, while the storage
+  #    provisioner (OpenEBS) still runs and frees the disk.
+  delete_apps Apps "$timeout" ${apps_work[@]+"${apps_work[@]}"}
+  ns_leftovers ${workload_ns[@]+"${workload_ns[@]}"}
+  if [ ${#workload_ns[@]} -gt 0 ]; then
+    while read -r line; do
+      if [ -n "$line" ]; then
+        volumes+=("$line")
+      fi
+    done < <(for n in "${workload_ns[@]}"; do
+               kubectl -n "$n" get pvc -o name 2>/dev/null | sed "s#^.*/#$n/#"
+             done)
+  fi
+  if [ ${#volumes[@]} -gt 0 ]; then
+    busy Volumes "deleting ${#volumes[@]} volumes..."
+    for o in "${volumes[@]}"; do
+      kubectl -n "${o%%/*}" delete pvc "${o#*/}" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+    done
+    for o in "${volumes[@]}"; do
+      kubectl -n "${o%%/*}" wait --for=delete "pvc/${o#*/}" --timeout="$(( timeout > 0 ? timeout : 1 ))s" >/dev/null 2>&1 \
+        || warn "volume $o still there after ${timeout}s: it goes with its namespace"
+    done
+    step Volumes "${#volumes[@]} deleted (${volumes[*]})"
+  fi
+
+  # 3. The operators last (cert-manager, CloudNativePG, External Secrets, OpenEBS): they cleared the
+  #    finalizers of their own objects above
+  delete_apps Operators "$timeout" ${apps_ops[@]+"${apps_ops[@]}"}
+
+  # 4. ArgoCD itself
+  busy ArgoCD "removing..."
+  for o in $(kubectl -n argocd get applications,appprojects -o name 2>/dev/null); do
     kubectl -n argocd patch "$o" --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1 || true
   done
-  kubectl -n argocd delete applications,applicationsets,appprojects --all --wait=false >/dev/null 2>&1 || true
-  helm uninstall argocd -n argocd --wait >/dev/null 2>&1 || true
+  kubectl -n argocd delete applications,appprojects --all --wait=false >/dev/null 2>&1 || true
+  helm uninstall argocd -n argocd --wait --timeout "$(( timeout > 0 ? timeout : 60 ))s" >/dev/null 2>&1 || true
+  for o in ${crds[@]+"${crds[@]}"}; do
+    if [ -n "${o#*|}" ]; then
+      kubectl annotate crd "${o%%|*}" --overwrite "argocd.argoproj.io/sync-options=${o#*|}" >/dev/null 2>&1 || true
+    else
+      kubectl annotate crd "${o%%|*}" argocd.argoproj.io/sync-options- >/dev/null 2>&1 || true
+    fi
+  done
+  step ArgoCD removed
 
-  # 2. Webhooks and API services first: left without their pods they break the API server for those kinds
+  # 5. Webhooks and API services first: left without their pods they break the API server for those kinds
   #    (and the namespace deletion below). Then what the components put in kube-system (metrics-server...).
   delete_objects "$comps" "" validatingwebhookconfigurations mutatingwebhookconfigurations apiservices
   delete_objects "$comps" kube-system deploy ds sts svc sa cm secret role rolebinding pdb servicemonitors
 
-  # 3. Namespaces (and their PVCs): workloads first, while the operators (CloudNativePG, External Secrets,
-  #    cert-manager, OpenEBS) still run and can clear the finalizers of their own resources; then the operators.
-  for n in "${namespaces[@]}"; do
-    case " ${operators[*]} " in
-      *" $n "*) ;;
-      *) first+=("$n") ;;
-    esac
-  done
-  log "deleting namespaces: ${first[*]}"
-  kubectl delete ns "${first[@]}" --ignore-not-found --wait=true --timeout=90s >/dev/null 2>&1 || true
-  log "deleting operators: ${operators[*]}"
-  kubectl delete ns "${operators[@]}" --ignore-not-found --wait=true --timeout=90s >/dev/null 2>&1 || true
-
-  # 4. Anything still stuck on a finalizer (its operator is already gone): clear it, then delete again
-  for n in "${namespaces[@]}"; do
-    kubectl get ns "$n" >/dev/null 2>&1 || continue
-    for r in $(kubectl api-resources --namespaced --verbs=list -o name 2>/dev/null); do
-      for o in $(kubectl -n "$n" get "$r" -o name 2>/dev/null); do
-        kubectl -n "$n" patch "$o" --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1 || true
+  # 6. The namespaces kinops created, with what is left in them (secrets...)
+  if [ ${#owned[@]} -gt 0 ]; then
+    ns_leftovers "${owned[@]}"
+    busy Namespaces "deleting ${owned[*]}..."
+    kubectl delete ns "${owned[@]}" --ignore-not-found --wait=true --timeout="$(( timeout > 0 ? timeout : 60 ))s" >/dev/null 2>&1 || true
+    # Still stuck on a finalizer (its operator is gone): clear it, only in these namespaces, then again
+    for n in "${owned[@]}"; do
+      kubectl get ns "$n" >/dev/null 2>&1 || continue
+      warn "namespace $n stuck terminating: clearing the finalizers left in it"
+      for r in $(kubectl api-resources --namespaced --verbs=list -o name 2>/dev/null); do
+        for o in $(kubectl -n "$n" get "$r" -o name 2>/dev/null); do
+          kubectl -n "$n" patch "$o" --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1 || true
+        done
       done
     done
+    if kubectl delete ns "${owned[@]}" --ignore-not-found --wait=true --timeout=2m >/dev/null 2>&1; then
+      step Namespaces "${#owned[@]} deleted"
+    else
+      warn "some namespaces are still terminating: kubectl get ns ${owned[*]}"
+    fi
+  fi
+  for n in ${kept[@]+"${kept[@]}"}; do
+    printf '   %s-%s %-20s kept (not created by kinops)\n' "$COLOR_DIM" "$COLOR_RESET" "$n"
   done
-  kubectl delete ns "${namespaces[@]}" --ignore-not-found --wait=true --timeout=2m >/dev/null 2>&1 \
-    || warn "some namespaces are still terminating: kubectl get ns"
 
-  # 5. The other cluster-wide objects of the components (ClusterRoles, ClusterIssuers, StorageClasses...), CRDs kept
-  log "removing the cluster-wide objects of the components"
+  # 7. The other cluster-wide objects of the components (ClusterRoles, ClusterIssuers, StorageClasses...), CRDs kept
+  busy Cleanup "cluster-wide objects of the components..."
   # shellcheck disable=SC2046 # one resource name per word
   delete_objects "$comps" "" $(kubectl api-resources --namespaced=false --verbs=list,delete -o name 2>/dev/null \
     | grep -vxE 'customresourcedefinitions.apiextensions.k8s.io|namespaces|persistentvolumes')
 
-  # 6. Volumes whose claim was in those namespaces and that are still there (Retain policy, provisioner gone)
-  for o in $(kubectl get pv -o jsonpath='{range .items[*]}{.metadata.name}|{.spec.claimRef.namespace}{"\n"}{end}' 2>/dev/null); do
-    component_enabled "${o#*|}" "$(printf '%s\n' "${namespaces[@]}")" || continue
-    kubectl patch pv "${o%%|*}" --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1 || true
-    kubectl delete pv "${o%%|*}" --ignore-not-found --wait=false >/dev/null 2>&1 || true
-  done
+  # 8. Volumes whose claim was in those namespaces and that are still there (Retain policy, provisioner gone)
+  if [ ${#owned[@]} -gt 0 ]; then
+    for o in $(kubectl get pv -o jsonpath='{range .items[*]}{.metadata.name}|{.spec.claimRef.namespace}{"\n"}{end}' 2>/dev/null); do
+      component_enabled "${o#*|}" "$(printf '%s\n' "${owned[@]}")" || continue
+      kubectl patch pv "${o%%|*}" --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null 2>&1 || true
+      kubectl delete pv "${o%%|*}" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+    done
+  fi
 
-  # 7. CoreDNS: drop the *.<domain> -> Traefik rewrite added by internal_dns
+  # 9. CoreDNS: drop the *.<domain> -> Traefik rewrite added by internal_dns
   corefile=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' 2>/dev/null) || true
   if grep -q "platform internal-dns" <<<"$corefile"; then
     kubectl -n kube-system create configmap coredns --from-literal=Corefile="$(grep -v "platform internal-dns" <<<"$corefile")" \
       --dry-run=client -o yaml | kubectl -n kube-system apply -f - >/dev/null 2>&1 || true
     kubectl -n kube-system rollout restart deployment coredns >/dev/null 2>&1 || true
   fi
+  step Cleanup "cluster-wide objects, CoreDNS"
   rm -f "$ROOT/kstack-access.txt"
-  ok "done (kept: CRDs, Cilium)"
+  ok "done (kept: CRDs, Cilium, your other namespaces)"
 }
 
 command -v yq >/dev/null 2>&1 || die "yq (mikefarah, v4) is required"

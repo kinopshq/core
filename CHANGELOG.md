@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.5](https://github.com/kinopshq/core/compare/v0.5.4...v0.5.5) (2026-11-30)
+
+
+### Bug fixes
+
+* **uninstall:** delete apps through ArgoCD, only touch kinops-owned namespaces ([#156](https://github.com/kinopshq/core/issues/156)) ([cf8bd9d](https://github.com/kinopshq/core/commit/cf8bd9d66b035516dbfd58691f3ded20b1825493))
+
 ## [0.5.4](https://github.com/kinopshq/core/compare/v0.5.3...v0.5.4) (2026-11-29)
 
 

@@ -76,6 +76,18 @@ spec:
         #    (also any component without a known stage)
         - matchExpressions:
             - {key: stage, operator: NotIn, values: ["1", "2"]}
+  # Every namespace kinops creates gets the label kinops.dev/managed=true: uninstall deletes only those.
+  # Not kube-system (it belongs to the cluster).
+  templatePatch: |
+    {{- if ne .namespace "kube-system" }}
+    spec:
+      syncPolicy:
+        managedNamespaceMetadata:
+          labels:
+            kinops.dev/managed: "true"
+    {{- else }}
+    metadata: {}
+    {{- end }}
   template:
     metadata:
       name: "{{ .app }}"

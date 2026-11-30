@@ -169,11 +169,13 @@ kubectl -n traefik logs deploy/traefik | grep '" 403 '
 curl -fsSL https://raw.githubusercontent.com/kinopshq/core/main/scripts/install.sh | bash -s uninstall
 ```
 
-Removes everything the platform created: ArgoCD, the components, their namespaces and volumes (data lost), then `~/kinops` (your clone).
+Removes, through ArgoCD, everything kinops created: the components, the namespaces it created (label `kinops.dev/managed=true`) and their volumes (data lost), ArgoCD, then `~/kinops` (your clone).
 
 It lists what goes away and asks first (`KSTACK_YES=1`: no question). Changes not pushed to your fork: asked again.
 
-Kept: CRDs.
+Kept: CRDs and your own namespaces.
+
+Install stops if a component's namespace already exists and is not kinops'.
 
 ## License
 

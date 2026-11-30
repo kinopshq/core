@@ -45,6 +45,10 @@ spec:
             duration: 15s
             factor: 2
             maxDuration: 5m
+        # The namespace is kinops': uninstall deletes only namespaces with this label
+        managedNamespaceMetadata:
+          labels:
+            kinops.dev/managed: "true"
         syncOptions:
           - CreateNamespace=true
           - ServerSideApply=true

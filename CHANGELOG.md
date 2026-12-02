@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.6](https://github.com/kinopshq/core/compare/v0.5.5...v0.5.6) (2026-12-02)
+
+
+### Dependencies
+
+* **argocd:** update helm release argo-cd to v10.20.4 ([#160](https://github.com/kinopshq/core/issues/160)) ([6c097d8](https://github.com/kinopshq/core/commit/6c097d8be7e6ab7187b047b1d6cf072e1490f57a))
+* **infisical:** update infisical (platform) ([#161](https://github.com/kinopshq/core/issues/161)) ([a870865](https://github.com/kinopshq/core/commit/a870865a8bde6ac256b0ee9b2acb5c8553db2d39))
+* **monitoring:** update monitoring (platform) ([#162](https://github.com/kinopshq/core/issues/162)) ([ec32ba9](https://github.com/kinopshq/core/commit/ec32ba96030b09c0edc9d68c93cde4cf2b4c8481))
+* **traefik:** update helm release traefik to v42.4.3 ([#163](https://github.com/kinopshq/core/issues/163)) ([f712723](https://github.com/kinopshq/core/commit/f71272353f61a583d4744fe3c1cd46d10482d848))
+
 ## [0.5.5](https://github.com/kinopshq/core/compare/v0.5.4...v0.5.5) (2026-11-30)
 
 

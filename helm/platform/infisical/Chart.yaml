@@ -6,11 +6,11 @@ version: 0.3.0
 dependencies:
   - name: infisical-standalone
     repository: https://dl.cloudsmith.io/public/infisical/helm-charts/helm/charts/
-    version: 1.12.6
+    version: 1.12.10
   # Postgres (CloudNativePG Cluster + Database + generated credentials), Kien's chart
   - name: cnpg-cluster
     repository: oci://ghcr.io/kinopshq/charts
     version: 0.1.0
   - name: valkey
     repository: https://valkey.io/valkey-helm
-    version: 1.0.0
+    version: 1.1.0

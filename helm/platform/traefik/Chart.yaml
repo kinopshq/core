@@ -6,7 +6,7 @@ version: 0.2.0
 dependencies:
   - name: traefik
     repository: https://traefik.github.io/charts
-    version: 42.4.3
+    version: 43.1.0
   # Gateway API CRDs, standard channel (same content as the upstream standard-install.yaml).
   # The Traefik CRDs come with the traefik chart itself.
   - name: gateway-api-crd

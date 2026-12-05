@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.7](https://github.com/kinopshq/core/compare/v0.5.6...v0.5.7) (2026-12-05)
+
+
+### Dependencies
+
+* **monitoring:** update helm release kube-prometheus-stack to v94.4.1 ([#166](https://github.com/kinopshq/core/issues/166)) ([61dc5e7](https://github.com/kinopshq/core/commit/61dc5e7dee95087a613a48c725db632427886ebc))
+* **seaweedfs:** update helm release seaweedfs to v4.56.0 ([#167](https://github.com/kinopshq/core/issues/167)) ([7836f0b](https://github.com/kinopshq/core/commit/7836f0b758a0a07f6539d7572e2ea7ca8f19a3e1))
+
 ## [0.5.6](https://github.com/kinopshq/core/compare/v0.5.5...v0.5.6) (2026-12-02)
 
 

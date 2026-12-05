@@ -99,9 +99,14 @@ deploy() { # <root> <chart>
     jq -r '.items[] | select(.metadata.annotations["argocd.argoproj.io/hook"]) | .metadata.name' |
     xargs -r kubectl -n "$cns" delete job --wait
   local i
+  # Helm v4 --wait uses kstatus and waits for CRs (e.g. infisical-* ClusterSecretStores, which stay
+  # InProgress until Infisical creates the identity). --wait=legacy restores Helm v3 workload-only wait;
+  # ready() below checks CRs explicitly.
+  local wait_flag=--wait
+  helm version --short 2>/dev/null | grep -q '^v4\.' && wait_flag=--wait=legacy
   for i in 1 2 3; do # admission webhooks of a fresh operator may need a few seconds
     helm upgrade --install "$2" "$1/helm/platform/$2" -n "$cns" -f "$1/cluster.yaml" \
-      --skip-crds --wait --timeout "$TIMEOUT" && return 0
+      --skip-crds "$wait_flag" --timeout "$TIMEOUT" && return 0
     [ "$i" = 3 ] || sleep 20
   done
   return 1

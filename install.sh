@@ -798,6 +798,16 @@ wait_apps() {
   local rc=0 prev_screen="" drawn_lines=0 elapsed=0 index argocd_status status screen line icon not_ready
   local -a last_status=()
   local clean=0 tick=0 poll
+  # Traefik "progressing" for KSTACK_LB_HINT_AFTER s (default 20): check its service every 10 s, explain a missing IP
+  local lb_hint_after=${KSTACK_LB_HINT_AFTER:-20} lb_next="" lb_hint="" tunnel="?" cols max_w
+  lb_hint_after=${lb_hint_after%s}
+  if ! [ "$lb_hint_after" -ge 0 ] 2>/dev/null; then
+    lb_hint_after=20
+  fi
+  cols=$(tput cols 2>/dev/null) || true
+  if ! [ "${cols:-0}" -gt 0 ] 2>/dev/null; then
+    cols=80
+  fi
   while :; do
     # Terminal: redraw every second (timer), ask ArgoCD every 2 s. CI/pipe: every 2 s.
     poll=$(( tick % 2 == 0 || ${#TTY} == 0 ))
@@ -853,7 +863,33 @@ wait_apps() {
           icon="${COLOR_DIM}◌${COLOR_RESET}" status=starting
         fi
       fi
+      if [ "$app" = traefik ]; then
+        if [ "$status" != progressing ]; then
+          lb_next="" lb_hint=""
+        elif [ -z "$lb_next" ]; then
+          lb_next=$(( SECONDS + lb_hint_after ))
+        elif [ "$SECONDS" -ge "$lb_next" ]; then
+          lb_next=$(( SECONDS + 10 )) lb_hint=""
+          if traefik_lb_pending; then
+            if [ "$tunnel" = "?" ]; then
+              tunnel=$(local_tunnel_cmd) || tunnel=""
+            fi
+            lb_hint="waiting for LB IP (no LoadBalancer controller?)"
+            if [ -n "$tunnel" ]; then
+              lb_hint="waiting for LB IP - run: $tunnel"
+            fi
+          fi
+        fi
+        if [ -n "$lb_hint" ]; then
+          icon="${COLOR_WARN}⚠${COLOR_RESET}" status=$lb_hint
+        fi
+      fi
       if [ -n "$TTY" ]; then
+        # one screen line per app (a wrapped line would break the redraw): cut the status to the width
+        max_w=$(( cols - name_width - 7 > 10 ? cols - name_width - 7 : 10 ))
+        if [ "${#status}" -gt "$max_w" ]; then
+          status="${status:0:$(( max_w - 3 ))}..."
+        fi
         printf -v line '   %s %-*s %s\033[K\n' "$icon" "$name_width" "$app" "$status"
         screen+=$line
       elif [ "${last_status[index]:-}" != "$status" ]; then
@@ -888,9 +924,15 @@ wait_apps() {
     return 0
   fi
   warn "still not ready after ${timeout}s (ArgoCD keeps deploying: kubectl -n argocd get applications)"
-  if [ -z "$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress}' 2>/dev/null)" ] \
-     && [ "$(kubectl -n traefik get svc traefik -o jsonpath='{.spec.type}' 2>/dev/null)" = LoadBalancer ]; then
-    warn "Traefik has no load balancer IP: minikube -> 'minikube tunnel'; homelab -> Cilium L2 (ciliumLB) or NodePort"
+  if traefik_lb_pending; then
+    if [ "$tunnel" = "?" ]; then
+      tunnel=$(local_tunnel_cmd) || tunnel=""
+    fi
+    if [ -n "$tunnel" ]; then
+      warn "Traefik has no load balancer IP: run '$tunnel' in another terminal"
+    else
+      warn "Traefik has no load balancer IP: kind -> cloud-provider-kind; minikube -> 'minikube tunnel'; homelab -> Cilium L2 (ciliumLB) or NodePort"
+    fi
   fi
   return 1
 }
@@ -946,18 +988,30 @@ password() {
   fi
 }
 
-# Local clusters (kind, minikube): the tunnel to run, before the apps deploy
-access_hint() {
-  local node_info tunnel sudo=""
+# Local clusters (kind, minikube): print the tunnel that gives Traefik its IP (other clusters: return 1)
+local_tunnel_cmd() {
+  local node_info sudo=""
   node_info=$(kubectl get nodes -o jsonpath='{.items[0].metadata.labels}{.items[0].spec.providerID}' 2>/dev/null) || true
   if [ "$(uname -s)" = Darwin ] || [ -n "${WINDIR:-}" ]; then
     sudo=1   # macOS / Windows: cloud-provider-kind runs with sudo there
   fi
   case "$node_info" in
-    *kind://*) tunnel="${sudo:+sudo }cloud-provider-kind --gateway-channel disabled" ;;
-    *minikube.k8s.io*) tunnel="minikube tunnel" ;;
-    *) return 0 ;;
+    *kind://*) echo "${sudo:+sudo }cloud-provider-kind --gateway-channel disabled" ;;
+    *minikube.k8s.io*) echo "minikube tunnel" ;;
+    *) return 1 ;;
   esac
+}
+
+# Traefik's LoadBalancer service has no IP yet
+traefik_lb_pending() {
+  [ "$(kubectl -n traefik get svc traefik -o jsonpath='{.spec.type}/{.status.loadBalancer.ingress}' 2>/dev/null)" \
+    = LoadBalancer/ ]
+}
+
+# Local clusters (kind, minikube): the tunnel to run, before the apps deploy
+access_hint() {
+  local tunnel
+  tunnel=$(local_tunnel_cmd) || return 0
   clear_busy_line
   rule "Before you start"
   printf ' %sIn another terminal, keep this running (gives Traefik its IP):%s\n    %s%s%s\n' \

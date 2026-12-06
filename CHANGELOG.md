@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.7](https://github.com/kinopshq/core/compare/v0.5.6...v0.5.7) (2026-12-06)
+
+
+### Dependencies
+
+* **infisical:** update helm release infisical-standalone to v1.12.13 ([#170](https://github.com/kinopshq/core/issues/170)) ([7459762](https://github.com/kinopshq/core/commit/74597629a0db02e5983a0e49501593d121b88b0f))
+* **monitoring:** update helm release kube-prometheus-stack to v94.4.1 ([#166](https://github.com/kinopshq/core/issues/166)) ([61dc5e7](https://github.com/kinopshq/core/commit/61dc5e7dee95087a613a48c725db632427886ebc))
+* **monitoring:** update helm release kube-prometheus-stack to v94.5.0 ([#171](https://github.com/kinopshq/core/issues/171)) ([0a7a756](https://github.com/kinopshq/core/commit/0a7a756c3988f6fa344b848ad8d3af82618ef11c))
+* **seaweedfs:** update helm release seaweedfs to v4.56.0 ([#167](https://github.com/kinopshq/core/issues/167)) ([7836f0b](https://github.com/kinopshq/core/commit/7836f0b758a0a07f6539d7572e2ea7ca8f19a3e1))
+* **traefik:** update helm release traefik to v43 ([#172](https://github.com/kinopshq/core/issues/172)) ([4bb22b6](https://github.com/kinopshq/core/commit/4bb22b62cf7c94d6783499c8de277b57416c3baa))
+
 ## [0.5.6](https://github.com/kinopshq/core/compare/v0.5.5...v0.5.6) (2026-12-02)
 
 

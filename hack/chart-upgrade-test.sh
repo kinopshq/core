@@ -32,7 +32,6 @@ declare -A CRDS=(
   [cloudnative-pg]="traefik"
   [monitoring]="traefik"
   [infisical]="traefik monitoring"
-  [radar]="traefik"
 )
 
 appset=$ROOT/argocd/applications/platform/appset.yaml

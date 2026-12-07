@@ -13,8 +13,7 @@ global:
     - argocd
     - infisical
     - grafana
-    - radar
-  # Platform UIs (ArgoCD, Grafana, Infisical, Radar): only these IPs/CIDRs get in, others get 403.
+  # Platform UIs (ArgoCD, Grafana, Infisical): only these IPs/CIDRs get in, others get 403.
   # Your own apps in helm/apps/ are not affected. Empty = closed: add your IP, then git push.
   # Allow everyone (not recommended): [0.0.0.0/0]
   platformAccess:

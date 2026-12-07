@@ -133,7 +133,7 @@ resources:
 
 ## Platform access
 
-ArgoCD, Grafana, Infisical and Radar are closed by default (403).
+ArgoCD, Grafana and Infisical are closed by default (403).
 
 Open them to your IP in `cluster.yaml`, then `git push`:
 

@@ -472,11 +472,11 @@ doctor() {
       ;;
   esac
 
-  # Who can open the platform UIs (ArgoCD, Grafana, Infisical, Radar)
+  # Who can open the platform UIs (ArgoCD, Grafana, Infisical)
   local allowed
   allowed=$(allowed_ips)
   if [ -z "$allowed" ]; then
-    warn "platform UIs (ArgoCD, Grafana, Infisical, Radar) are closed: add your IP to global.platformAccess.allowedIPs in $CONFIG, then git push"
+    warn "platform UIs (ArgoCD, Grafana, Infisical) are closed: add your IP to global.platformAccess.allowedIPs in $CONFIG, then git push"
   elif [[ ",$allowed," == *",0.0.0.0/0,"* ]]; then
     warn "platform UIs open to the whole Internet (global.platformAccess.allowedIPs: 0.0.0.0/0)"
   else
@@ -950,10 +950,10 @@ access_box() {
     printf ' %-10s %-9s %s\n' "" "user" "$3" "" "password" "$4"
     count=$((count + 1))
   }
-  # print_url TITLE HOST NOTE (no login)
-  print_url() {
-    printf ' %-10s %s\n' "$1" "https://$2.$d"
-    printf ' %-10s %s\n' "" "$3"
+  # print_forward TITLE URL COMMAND NOTE (not on the Gateway: kubectl port-forward only)
+  print_forward() {
+    printf ' %-10s %s\n' "$1" "$2"
+    printf ' %-10s %-9s %s\n' "" "run" "$3" "" "note" "$4"
     count=$((count + 1))
   }
   # Only show logins that already work (their secret exists)
@@ -968,7 +968,8 @@ access_box() {
     print_login Grafana grafana admin "$(secret_cmd monitoring grafana-admin admin-password)"
   fi
   if component_enabled radar "$comps"; then
-    print_url Radar radar "no login (protected by global.platformAccess.allowedIPs)"
+    print_forward Radar http://localhost:8083 "kubectl -n radar port-forward svc/radar 8083:9280" \
+      "port-forward only (no OIDC)"
   fi
   if [ "$count" -eq 0 ]; then
     echo " No login ready yet: kubectl -n argocd get applications"
@@ -1053,7 +1054,7 @@ hosts_hint() {
   [ -n "$ip" ] || return 0
   [ "$(getent hosts "argocd.$d" 2>/dev/null | awk '{print $1; exit}')" != "$ip" ] || return 0
   # entry = <component>:<hostname>; argocd is always deployed
-  for entry in argocd infisical:infisical monitoring:grafana radar:radar; do
+  for entry in argocd infisical:infisical monitoring:grafana; do
     if [ "$entry" != argocd ] && ! component_enabled "${entry%%:*}" "$(enabled_components)"; then
       continue
     fi
@@ -1085,19 +1086,18 @@ summary() {
   printf '\n %sSaved to %s (no passwords)%s\n' "$COLOR_DIM" "$ROOT/kstack-access.txt" "$COLOR_RESET"
   rule "Platform access"
   if [ -z "$(allowed_ips)" ]; then
-    printf ' %sArgoCD, Grafana, Infisical and Radar are closed%s (403 for everyone)\n\n' "$COLOR_WARN" "$COLOR_RESET"
+    printf ' %sArgoCD, Grafana and Infisical are closed%s (403 for everyone)\n\n' "$COLOR_WARN" "$COLOR_RESET"
     printf ' Access now:\n'
     printf '   %s%-10s %-23s %s%s\n' "$COLOR_BOLD" UI URL COMMAND "$COLOR_RESET"
     printf '   %-10s %-23s %s\n' \
       ArgoCD https://localhost:8080 "kubectl -n argocd port-forward svc/argocd-server 8080:443" \
       Grafana http://localhost:8081 "kubectl -n monitoring port-forward svc/monitoring-grafana 8081:80" \
-      Infisical http://localhost:8082 "kubectl -n infisical port-forward svc/infisical-infisical-standalone-infisical 8082:8080" \
-      Radar http://localhost:8083 "kubectl -n radar port-forward svc/radar 8083:9280"
+      Infisical http://localhost:8082 "kubectl -n infisical port-forward svc/infisical-infisical-standalone-infisical 8082:8080"
     printf '\n Open them to your IP in %s%s%s, then git push:\n' "$COLOR_BOLD" "$CONFIG" "$COLOR_RESET"
     printf '   %sglobal:\n     platformAccess:\n       allowedIPs: [<your-ip>/32]%s\n\n' "$COLOR_DIM" "$COLOR_RESET"
     printf ' Behind Cloudflare or a load balancer: README > Platform access\n\n'
   else
-    printf ' ArgoCD, Grafana, Infisical and Radar only answer: %s\n\n' "$(allowed_ips)"
+    printf ' ArgoCD, Grafana and Infisical only answer: %s\n\n' "$(allowed_ips)"
   fi
   if [ -z "${KSTACK_DEMO:-}" ]; then
     echo " To change anything: edit $CONFIG or $ROOT/helm/, then git push"

@@ -51,7 +51,7 @@ spec:
           - app: monitoring
             namespace: monitoring
             stage: "3"
-          # Kubernetes UI (https://radar.<domain>, read-only)
+          # Kubernetes UI (read-only, kubectl port-forward only: no OIDC in Community)
           - app: radar
             namespace: radar
             stage: "3"

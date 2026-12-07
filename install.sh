@@ -14,7 +14,8 @@
 #   argocd/app-of-apps.yaml  the repo/branch ArgoCD follows (same URL in argocd/applications/*/appset.yaml)
 #   argocd/applications/platform/appset.yaml   components + namespace: comment out an entry to disable it
 # After that, ArgoCD applies whatever you push.
-# Non-interactive: KSTACK_DOMAIN, KSTACK_EMAIL, KSTACK_IP, KSTACK_ALLOWED_IPS, KSTACK_CILIUM, KSTACK_YES=1 (KSTACK_REPO/KSTACK_BRANCH: default = this clone).
+# Non-interactive: KSTACK_CONTEXT (kubectl context; else install/configure/uninstall ask: arrows + Enter), KSTACK_DOMAIN,
+# KSTACK_EMAIL, KSTACK_IP, KSTACK_ALLOWED_IPS, KSTACK_CILIUM, KSTACK_YES=1 (KSTACK_REPO/KSTACK_BRANCH: default = this clone).
 # First app: KSTACK_FIRST_APP=y KSTACK_APP_IMAGE=repo/image:tag [KSTACK_APP_PORT KSTACK_APP_NAME KSTACK_APP_ROUTE=y|n KSTACK_APP_HOST].
 # Optional environment variables (secrets, never stored in Git):
 #   GIT_USERNAME / GIT_TOKEN          private GitOps repo (HTTPS)
@@ -125,6 +126,192 @@ die() {
   printf '%s[kinops] ERROR:%s %s\n' "$COLOR_FATAL" "$COLOR_STDERR_RESET" "$*" >&2
   exit 1
 }
+# ---------------------------------------------------------------- kubectl context
+# KSTACK_CONTEXT (alias KINOPS_CONTEXT): the kubectl context to target, asked by select_kube_context.
+# Every kubectl / helm call goes through these wrappers (--context / --kube-context): the kubeconfig is never changed.
+# Resolve binaries via `type -P` instead of `command`: in bash 3.2 (macOS) with `set -e`, `command <bin>`
+# aborts the shell on non-zero exit even inside `if ! ...` or `... || ...`.
+kubectl() {
+  local bin
+  bin=$(type -P kubectl) || return 127
+  if [ -n "${KSTACK_CONTEXT:-}" ]; then "$bin" --context "$KSTACK_CONTEXT" "$@"; else "$bin" "$@"; fi
+}
+helm() {
+  local bin
+  bin=$(type -P helm) || return 127
+  if [ -n "${KSTACK_CONTEXT:-}" ]; then "$bin" --kube-context "$KSTACK_CONTEXT" "$@"; else "$bin" "$@"; fi
+}
+# active_context: the context targeted (`kubectl --context X config current-context` prints the file's, not X)
+active_context() {
+  local bin
+  if [ -n "${KSTACK_CONTEXT:-}" ]; then
+    printf '%s' "$KSTACK_CONTEXT"
+    return 0
+  fi
+  bin=$(type -P kubectl 2>/dev/null) || return 0
+  printf '%s' "$("$bin" config current-context 2>/dev/null || true)"
+}
+# The menu runs with the terminal in raw mode: CTX_STTY = its settings before, CTX_TRAPS = the script's traps,
+# CTX_LINES = menu lines on screen. ctx_restore puts all of them back (return, Ctrl+C, exit).
+CTX_STTY="" CTX_TRAPS="" CTX_LINES=0
+ctx_erase() {
+  if [ "$CTX_LINES" -gt 0 ]; then
+    printf '\033[%dA\r\033[J' "$CTX_LINES" >/dev/tty 2>/dev/null || true
+    CTX_LINES=0
+  fi
+}
+ctx_restore() {
+  if [ -n "$CTX_STTY" ]; then
+    stty "$CTX_STTY" </dev/tty 2>/dev/null || true
+    CTX_STTY=""
+    printf '\033[?25h' >/dev/tty 2>/dev/null || true
+  fi
+  trap - INT TERM EXIT
+  eval "$CTX_TRAPS"
+}
+# ctx_abort CODE: q / Esc (1) or Ctrl+C (130): nothing was touched
+ctx_abort() {
+  ctx_erase
+  ctx_restore
+  printf 'Aborted: no kubectl context selected, nothing changed.\n' >&2
+  exit "${1:-1}"
+}
+# select_kube_context ACTION (install, configure, uninstall): sets and exports KSTACK_CONTEXT.
+# KSTACK_CONTEXT / KINOPS_CONTEXT already set (by you, or by try.sh / scripts/install.sh): checked, no question.
+# KSTACK_YES=1 / KINOPS_YES=1, no terminal or TERM=dumb: the current context. Else a menu on /dev/tty
+# (arrows or j/k, Enter = confirm, q / Esc / Ctrl+C = abort), current context pre-selected.
+select_kube_context() {
+  local action=${1:-install} ctx="${KSTACK_CONTEXT:-${KINOPS_CONTEXT:-}}" current line c i n sel=-1
+  local key k1 k2 cols=80 size title name screen on="" dim="" off="" t_on="" t_off=""
+  local ctxs=() list=none
+  local kbin
+  kbin=$(type -P kubectl) || die "kubectl not found in PATH"
+  while IFS= read -r line; do
+    if [ -n "$line" ]; then
+      ctxs+=("$line")
+    fi
+  done < <("$kbin" config get-contexts -o name 2>/dev/null || true)
+  current=$("$kbin" config current-context 2>/dev/null || true)
+  n=${#ctxs[@]}
+  if [ -n "$ctx" ]; then
+    for c in ${ctxs[@]+"${ctxs[@]}"}; do
+      if [ "$c" = "$ctx" ]; then
+        KSTACK_CONTEXT=$ctx
+        export KSTACK_CONTEXT
+        return 0
+      fi
+    done
+    if [ "$n" -gt 0 ]; then
+      list="${ctxs[*]}"
+    fi
+    die "kubectl context '$ctx' (KSTACK_CONTEXT) not found in your kubeconfig (contexts: $list)"
+  fi
+  if [ "$n" -eq 0 ]; then
+    if [ "$action" = uninstall ]; then
+      die "no kubectl contexts found in kubeconfig"
+    fi
+    die "no kubectl contexts found in kubeconfig.
+  No Kubernetes? k3s in one minute: curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC=\"--disable traefik\" sh -"
+  fi
+  i=0
+  for c in "${ctxs[@]}"; do
+    if [ "$c" = "$current" ]; then
+      sel=$i
+    fi
+    i=$((i + 1))
+  done
+  if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+    t_on=$'\033[1;36m' t_off=$'\033[0m'
+  fi
+  # No one to ask: the current context
+  if [ -n "${KSTACK_YES:-}" ] || [ -n "${KINOPS_YES:-}" ] || [ "${TERM:-dumb}" = dumb ] \
+     || ! { : </dev/tty; } 2>/dev/null || ! CTX_STTY=$(stty -g </dev/tty 2>/dev/null) || [ -z "$CTX_STTY" ]; then
+    CTX_STTY=""
+    if [ "$sel" -lt 0 ]; then
+      die "no current kubectl context: set KSTACK_CONTEXT to one of: ${ctxs[*]}"
+    fi
+    KSTACK_CONTEXT=$current
+    export KSTACK_CONTEXT
+    printf '%s[kinops]%s kubectl context: %s\n' "$t_on" "$t_off" "$KSTACK_CONTEXT"
+    return 0
+  fi
+  if [ "$sel" -lt 0 ]; then
+    sel=0
+  fi
+  case "$action" in
+    uninstall) title="Uninstall kinops from which kubectl context?" ;;
+    *) title="Install kinops into which kubectl context?" ;;
+  esac
+  if [ -z "${NO_COLOR:-}" ]; then
+    on=$'\033[1;36m' dim=$'\033[2m' off=$'\033[0m'
+  fi
+  size=$(stty size </dev/tty 2>/dev/null) || size=""
+  if [ "${size##* }" -gt 20 ] 2>/dev/null; then
+    cols=${size##* }
+  fi
+  CTX_TRAPS=$(trap -p INT TERM EXIT)
+  trap 'ctx_abort 130' INT TERM
+  trap 'ctx_erase; ctx_restore' EXIT
+  stty -echo -icanon min 1 time 0 </dev/tty
+  printf '\033[?25l' >/dev/tty
+  while :; do
+    # One screen line per context (a wrapped line would break the redraw): long names are cut
+    screen="${on}?${off} ${title}"$'\033[K\n'
+    i=0
+    for c in "${ctxs[@]}"; do
+      name=$c
+      if [ "${#name}" -gt $(( cols - 16 )) ]; then
+        name="${name:0:$(( cols > 24 ? cols - 19 : 5 ))}..."
+      fi
+      if [ "$c" = "$current" ]; then
+        name="$name ${dim}(current)${off}"
+      fi
+      if [ "$i" -eq "$sel" ]; then
+        screen+="  ${on}> ${name}${off}"$'\033[K\n'
+      else
+        screen+="    ${name}"$'\033[K\n'
+      fi
+      i=$((i + 1))
+    done
+    screen+="  ${dim}up/down or j/k: move, Enter: confirm, q / Esc: abort${off}"$'\033[K\n'
+    ctx_erase
+    printf '%s' "$screen" >/dev/tty
+    CTX_LINES=$(( n + 2 ))
+    # One byte with dd, not `read -rsn1`: on Ctrl+C bash's read puts back the termios it saved (already raw)
+    # after the INT trap restored ours. The trailing x keeps a newline / CR that $(...) would strip.
+    key=$(LC_ALL=C dd bs=1 count=1 2>/dev/null </dev/tty; printf x)
+    key=${key%x}
+    case "$key" in
+      "") ctx_abort 1 ;;   # end of input on the terminal
+      $'\n'|$'\r') break ;;   # Enter
+      k|K) sel=$(( (sel + n - 1) % n )) ;;
+      j|J) sel=$(( (sel + 1) % n )) ;;
+      q|Q) ctx_abort 1 ;;
+      $'\003') ctx_abort 130 ;;
+      $'\033')
+        # Arrow = ESC [ A/B (CSI) or ESC O A/B (SS3); ESC alone = abort. dd honours the 0.1 s termios timeout
+        # (time 1); `read -t 0.1` needs bash 4.
+        stty -echo -icanon min 0 time 1 </dev/tty
+        k1=$(LC_ALL=C dd bs=1 count=1 2>/dev/null </dev/tty) || k1=""
+        k2=""
+        if [ -n "$k1" ]; then
+          k2=$(LC_ALL=C dd bs=1 count=1 2>/dev/null </dev/tty) || k2=""
+        fi
+        stty -echo -icanon min 1 time 0 </dev/tty
+        case "$k1$k2" in
+          "[A"|OA) sel=$(( (sel + n - 1) % n )) ;;
+          "[B"|OB) sel=$(( (sel + 1) % n )) ;;
+          "") ctx_abort 1 ;;
+        esac
+        ;;
+    esac
+  done
+  ctx_erase
+  ctx_restore
+  KSTACK_CONTEXT=${ctxs[$sel]}
+  export KSTACK_CONTEXT
+  printf '%s[kinops]%s kubectl context: %s\n' "$t_on" "$t_off" "$KSTACK_CONTEXT"
+}
 # busy NAME TEXT: shown while a step runs, with a live timer (terminal only)
 # step NAME TEXT: the step's final line, with its duration when busy started it
 busy() {
@@ -216,7 +403,7 @@ is_public_repo() {
   esac
 }
 
-usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -336,7 +523,7 @@ doctor() {
   comps=$(enabled_components)
   log "Checking prerequisites"
   for tool in kubectl helm git yq; do
-    if command -v "$tool" >/dev/null 2>&1; then
+    if type -P "$tool" >/dev/null 2>&1; then
       ok "$tool found"
     else
       ko "$tool not found in PATH"
@@ -350,7 +537,7 @@ doctor() {
 
   # Cluster
   local ctx
-  ctx=$(kubectl config current-context 2>/dev/null || true)
+  ctx=$(active_context)
   if kubectl version --request-timeout=10s >/dev/null 2>&1; then
     ok "cluster reachable (context: ${ctx:-?}, $(kubectl version -o json 2>/dev/null | yq -r '.serverVersion.gitVersion'))"
   else
@@ -1142,9 +1329,9 @@ setup() {
   if is_public_repo "$origin"; then
     die "that is our public repo: use your fork (or scripts/try.sh for a demo)"
   fi
-  kubectl version --request-timeout=10s >/dev/null 2>&1 || die "no reachable cluster in the current kubectl context.
+  kubectl version --request-timeout=10s >/dev/null 2>&1 || die "no reachable cluster in kubectl context $(active_context).
   No Kubernetes? k3s in one minute: curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC=\"--disable traefik\" sh -"
-  log "context: $(kubectl config current-context). Configuring $origin ($branch). A few questions (Enter = default):"
+  log "context: $(active_context). Configuring $origin ($branch). A few questions (Enter = default):"
   local ip
   ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
   KSTACK_EMAIL=${KSTACK_EMAIL:-}
@@ -1358,7 +1545,7 @@ ask_app() {
     install_cmd="curl -fsSL https://raw.githubusercontent.com/kinopshq/core/main/scripts/try.sh | bash"
   fi
   kubectl -n argocd get "$need" >/dev/null 2>&1 \
-    || die "no ArgoCD on kubectl context $(kubectl config current-context 2>/dev/null) ($need missing): install first ($install_cmd)"
+    || die "no ArgoCD on kubectl context $(active_context) ($need missing): install first ($install_cmd)"
 
   image=$(ask_valid "${KSTACK_APP_IMAGE:-}" "Container image, repo/image:tag" "$FIRST_APP_IMAGE" check_image) || exit 1
   repo=${image%@*}
@@ -1585,7 +1772,7 @@ uninstall() {
   local owned=() kept=() workload_ns=() apps_work=() apps_ops=() apps_orphan=() volumes=() crds=()
   local operators=" cert-manager cnpg-system external-secrets openebs "
   local timeout=${KSTACK_UNINSTALL_TIMEOUT:-300}   # seconds per phase
-  kubectl version --request-timeout=10s >/dev/null 2>&1 || die "no reachable cluster in the current kubectl context"
+  kubectl version --request-timeout=10s >/dev/null 2>&1 || die "no reachable cluster in kubectl context $(active_context)"
   # Components: the platform ApplicationSet list + helm/apps/*
   while read -r r; do releases+=("$r"); done < <(enabled_components | grep -vx cilium)
   comps=$(printf '%s\n' "${releases[@]}")
@@ -1617,7 +1804,7 @@ uninstall() {
   done < <(kubectl -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}|{.spec.destination.namespace}|{.metadata.ownerReferences[0].kind}{"\n"}{end}' 2>/dev/null)
 
   # 0. Show what goes away, then ask (KSTACK_YES=1: no question)
-  log "This deletes, on $(kubectl config current-context):"
+  log "This deletes, on $(active_context):"
   # One row per namespace: its pods and its volumes (PVCs: their data is lost)
   printf '    %s%-22s %6s %6s %10s%s\n' "$COLOR_BOLD" NAMESPACE PODS PVCS STORAGE "$COLOR_RESET"
   for n in ${owned[@]+"${owned[@]}"}; do
@@ -1773,11 +1960,13 @@ uninstall() {
 }
 
 command -v yq >/dev/null 2>&1 || die "yq (mikefarah, v4) is required"
+# install / configure / uninstall: select_kube_context asks the kubectl context (not again when try.sh /
+# scripts/install.sh exported KSTACK_CONTEXT). Other commands: KSTACK_CONTEXT if set, else the current context.
 case "$CMD" in
   doctor) doctor ;;
-  install) header; setup; QUIET=1; install; [ -n "${KSTACK_DEMO:-}" ] || first_app ;;   # try.sh asks it last
-  configure) header; setup force; QUIET=1; install; first_app ;;
+  install) header; select_kube_context install; setup; QUIET=1; install; [ -n "${KSTACK_DEMO:-}" ] || first_app ;;   # try.sh asks it last
+  configure) header; select_kube_context configure; setup force; QUIET=1; install; first_app ;;
   first-app) KSTACK_FIRST_APP=${KSTACK_FIRST_APP-y}; first_app ;;   # asked for: no "Deploy?" question
-  uninstall) uninstall ;;
+  uninstall) select_kube_context uninstall; uninstall ;;
   password) password "$PW_APP" ;;
 esac

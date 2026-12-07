@@ -23,6 +23,7 @@ declare -A DEPS=(
   [seaweedfs]="openebs external-secrets"
   [monitoring]="openebs external-secrets seaweedfs"
   [infisical]="openebs cert-manager cloudnative-pg external-secrets seaweedfs"
+  [radar]="openebs"
 )
 # Only their CRDs (Gateway API from traefik: cert-manager enableGatewayAPI, HTTPRoutes; PodMonitor from monitoring).
 declare -A CRDS=(
@@ -31,6 +32,7 @@ declare -A CRDS=(
   [cloudnative-pg]="traefik"
   [monitoring]="traefik"
   [infisical]="traefik monitoring"
+  [radar]="traefik"
 )
 
 appset=$ROOT/argocd/applications/platform/appset.yaml

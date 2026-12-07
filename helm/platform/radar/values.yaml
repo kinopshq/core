@@ -1,0 +1,61 @@
+# Radar (skyhook-io, Apache-2.0): Kubernetes UI (resources, topology, timeline, Helm, ArgoCD).
+# Read-only RBAC, MCP disabled here (enabled in AI Platform and Enterprise).
+# Exposed with Gateway API (httpRoute below, listener https-radar: "radar" in global.gatewayHosts).
+radar:
+  # Event history on disk (SQLite), pruned before the volume fills
+  timeline:
+    storage: sqlite
+    retention: 168h
+    maxSize: 800Mi
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClassName: openebs-hostpath
+  # No login: only global.platformAccess.allowedIPs get in (templates/platform-access.yaml)
+  auth:
+    mode: none
+  mcp:
+    enabled: false
+  extraArgs:
+    # Radar checks Host against --allowed-hosts when auth.mode is none; the listener on the Gateway gives the hostname, so pass it here (extraArgs is the only field rendered with tpl).
+    - --allowed-hosts=radar.{{ .Values.global.domain }}
+  ingress:
+    enabled: false
+  # https://radar.<domain>: listener https-radar of the cluster Gateway gives the hostname
+  httpRoute:
+    enabled: true
+    parentRefs:
+      - group: gateway.networking.k8s.io
+        kind: Gateway
+        name: traefik
+        namespace: traefik
+        sectionName: https-radar
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
+        filters:
+          # Only global.platformAccess.allowedIPs (cluster.yaml): templates/platform-access.yaml
+          - type: ExtensionRef
+            extensionRef:
+              group: traefik.io
+              kind: Middleware
+              name: platform-access
+        backendRefs:
+          - group: ""
+            kind: Service
+            name: radar
+            port: 9280
+            weight: 1
+
+networkPolicy:
+  openPorts: []
+  allow:
+    - name: ingress
+      from:
+        - traefik
+      pods:
+        app.kubernetes.io/name: radar
+      ports:
+        - 9280

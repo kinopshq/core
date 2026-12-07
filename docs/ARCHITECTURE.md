@@ -35,7 +35,7 @@ argocd/
     apps/app-project.yaml        ArgoCD project of your apps
 ```
 
-Enabled components: argocd, traefik, cert-manager, external-secrets, openebs, cloudnative-pg, infisical, reloader, metrics-server.
+Enabled components: argocd, traefik, cert-manager, external-secrets, openebs, cloudnative-pg, infisical, reloader, metrics-server, radar.
 
 Off by default: cilium, external-dns.
 

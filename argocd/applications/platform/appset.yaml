@@ -51,6 +51,10 @@ spec:
           - app: monitoring
             namespace: monitoring
             stage: "3"
+          # Kubernetes UI (https://radar.<domain>, read-only)
+          - app: radar
+            namespace: radar
+            stage: "3"
           # Off by default: uncomment to enable
           # - app: cilium
           #   namespace: kube-system

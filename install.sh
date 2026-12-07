@@ -1803,6 +1803,11 @@ uninstall() {
     fi
   done < <(kubectl -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}|{.spec.destination.namespace}|{.metadata.ownerReferences[0].kind}{"\n"}{end}' 2>/dev/null)
 
+  # Nothing from kinops in this context: refuse to touch a foreign cluster (e.g. another ArgoCD)
+  if [ ${#owned[@]} -eq 0 ] && [ -z "$(kubectl get ns -l "$NS_LABEL=true" -o name 2>/dev/null)" ]; then
+    die "kinops is not installed in kubectl context $(active_context) (nothing removed)"
+  fi
+
   # 0. Show what goes away, then ask (KSTACK_YES=1: no question)
   log "This deletes, on $(active_context):"
   # One row per namespace: its pods and its volumes (PVCs: their data is lost)

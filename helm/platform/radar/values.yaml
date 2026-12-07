@@ -1,0 +1,28 @@
+# Radar (skyhook-io, Apache-2.0): Kubernetes UI (resources, topology, timeline, Helm, ArgoCD).
+# Read-only RBAC, MCP disabled here (enabled in AI Platform and Enterprise).
+# Not exposed on the Gateway: Community has no OIDC, so Radar is reached with kubectl port-forward only.
+radar:
+  # Event history on disk (SQLite), pruned before the volume fills
+  timeline:
+    storage: sqlite
+    retention: 168h
+    maxSize: 800Mi
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClassName: openebs-hostpath
+  # No login: only reachable through kubectl port-forward (needs cluster access)
+  auth:
+    mode: none
+  mcp:
+    enabled: false
+  ingress:
+    enabled: false
+  # Not exposed without OIDC (Enterprise exposes it behind Authentik). Use: kubectl -n radar port-forward svc/radar 8083:9280
+  httpRoute:
+    enabled: false
+
+# No ingress from outside the namespace (port-forward goes through the API server/kubelet)
+networkPolicy:
+  openPorts: []
+  allow: []

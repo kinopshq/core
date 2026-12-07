@@ -51,6 +51,10 @@ spec:
           - app: monitoring
             namespace: monitoring
             stage: "3"
+          # Kubernetes UI (read-only, kubectl port-forward only: no OIDC in Community)
+          - app: radar
+            namespace: radar
+            stage: "3"
           # Off by default: uncomment to enable
           # - app: cilium
           #   namespace: kube-system

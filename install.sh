@@ -950,6 +950,12 @@ access_box() {
     printf ' %-10s %-9s %s\n' "" "user" "$3" "" "password" "$4"
     count=$((count + 1))
   }
+  # print_forward TITLE URL COMMAND NOTE (not on the Gateway: kubectl port-forward only)
+  print_forward() {
+    printf ' %-10s %s\n' "$1" "$2"
+    printf ' %-10s %-9s %s\n' "" "run" "$3" "" "note" "$4"
+    count=$((count + 1))
+  }
   # Only show logins that already work (their secret exists)
   if secret_exists argocd argocd-initial-admin-secret; then
     print_login ArgoCD argocd admin "$(secret_cmd argocd argocd-initial-admin-secret password)"
@@ -960,6 +966,10 @@ access_box() {
   fi
   if component_enabled monitoring "$comps" && secret_exists monitoring grafana-admin; then
     print_login Grafana grafana admin "$(secret_cmd monitoring grafana-admin admin-password)"
+  fi
+  if component_enabled radar "$comps"; then
+    print_forward Radar http://localhost:8083 "kubectl -n radar port-forward svc/radar 8083:9280" \
+      "port-forward only (no OIDC)"
   fi
   if [ "$count" -eq 0 ]; then
     echo " No login ready yet: kubectl -n argocd get applications"

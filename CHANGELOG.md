@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.8](https://github.com/kinopshq/core/compare/v0.5.7...v0.5.8) (2026-12-07)
+
+
+### Features
+
+* **install:** interactive kubectl context picker for install and uninstall ([#176](https://github.com/kinopshq/core/issues/176)) ([1c60f7c](https://github.com/kinopshq/core/commit/1c60f7c9b1d3601c881e0091a4335d52da5bb812))
+* **install:** show Traefik LB tunnel hint while waiting for apps ([#173](https://github.com/kinopshq/core/issues/173)) ([0aa4c21](https://github.com/kinopshq/core/commit/0aa4c2127e8aca636d6eaaaf75118c319f80e6be))
+* **radar:** add Radar Kubernetes UI (port-forward only, MCP disabled) ([#175](https://github.com/kinopshq/core/issues/175)) ([2b70381](https://github.com/kinopshq/core/commit/2b70381fac3bb7d8957eab4b6359ce9f399a635d))
+
+
+### Bug fixes
+
+* **uninstall:** refuse to run if kinops is not installed in selected context ([#177](https://github.com/kinopshq/core/issues/177)) ([e517a14](https://github.com/kinopshq/core/commit/e517a1471c6a0a697c7fe3a338bb9405828ff04c))
+
 ## [0.5.7](https://github.com/kinopshq/core/compare/v0.5.6...v0.5.7) (2026-12-06)
 
 

@@ -11,7 +11,7 @@ dependencies:
   - name: victoria-metrics-single
     repository: https://victoriametrics.github.io/helm-charts/
     condition: victoria-metrics-single.enabled
-    version: 0.52.0
+    version: 0.53.0
   # Logs: storage + a collector DaemonSet that ships every pod log to it
   - name: victoria-logs-single
     repository: https://victoriametrics.github.io/helm-charts/

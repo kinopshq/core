@@ -1,0 +1,3517 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Aggregated Cilium Hubble network flows in VictoriaLogs for 7-day NetworkPolicy discovery and audit. Click any namespace or port to filter.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "bolt",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Reset Filters",
+      "type": "link",
+      "url": "/d/${__dashboard.uid}?var-source_namespace=All&var-destination_namespace=All&var-verdict=All&var-node=All&var-port=*&var-app=.*"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": true,
+      "title": "LogsQL Docs",
+      "type": "link",
+      "url": "https://docs.victoriametrics.com/victorialogs/logsql/"
+    },
+    {
+      "asDropdown": false,
+      "icon": "doc",
+      "includeVars": false,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": true,
+      "title": "Cilium NetworkPolicy Docs",
+      "type": "link",
+      "url": "https://docs.cilium.io/en/stable/security/policy/"
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overview",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total Flows",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats count() as flows",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Forwarded",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.verdict:=\"FORWARDED\" | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats count() as flows",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Dropped Flows",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:=\"DROPPED\" AND kubernetes.pod_node_name:in($node) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats count() as flows",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Drop Rate",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats count() as total, count() if (flow.verdict:=\"DROPPED\") as dropped | math (dropped / max(total, 1)) * 100 as drop_rate | fields drop_rate",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "External Egress (world)",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.destination.identity:=\"2\" | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats count() as flows",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "DNS Queries (:53)",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "light-blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.l4.UDP.destination_port:=\"53\" | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats count() as flows",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Flows Over Time by Verdict",
+      "description": "FORWARDED on left Y-axis, DROPPED on right Y-axis.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 14,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 18,
+            "lineWidth": 2,
+            "gradientMode": "opacity",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "FORWARDED"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DROPPED"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Dropped"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats by (flow.verdict) count() as flows",
+          "legendFormat": "{{flow.verdict}}",
+          "queryType": "statsRange",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "piechart",
+      "title": "Traffic Direction",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 5,
+        "w": 5,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "EGRESS"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "INGRESS"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.traffic_direction:* | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats by (flow.traffic_direction) count() as flows | sort by (flows desc)",
+          "legendFormat": "{{flow.traffic_direction}}",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "piechart",
+      "title": "Drop Reasons",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 5,
+        "w": 5,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "POLICY_DENIED"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TTL_EXCEEDED"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "STALE_OR_UNROUTABLE_IP"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:=\"DROPPED\" AND kubernetes.pod_node_name:in($node) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats by (flow.drop_reason_desc) count() as flows | sort by (flows desc)",
+          "legendFormat": "{{flow.drop_reason_desc}}",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Top Talkers, Ports & Nodes (Click to Filter)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "Top Source Namespaces",
+      "description": "Click a bar to filter Source NS across the dashboard.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 9,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "links": [
+            {
+              "title": "Filter Source NS = ${__field.labels.src_ns}",
+              "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=${__field.labels.src_ns:percentencode}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+              "targetBlank": false
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats by (src_ns) count() as flows | sort by (flows desc) | limit 8",
+          "legendFormat": "{{src_ns}}",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Top Destination Ports (TCP & UDP)",
+      "description": "Click a bar to filter Port across the dashboard.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 14,
+        "w": 9,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "links": [
+            {
+              "title": "Filter Port = ${__field.labels.port}",
+              "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&var-port=${__field.labels.port:percentencode}&${app:queryparam}",
+              "targetBlank": false
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND (flow.l4.TCP.destination_port:* OR flow.l4.UDP.destination_port:*) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | format \"<flow.l4.TCP.destination_port><flow.l4.UDP.destination_port>\" as port | stats by (port) count() as flows | sort by (flows desc) | limit 8",
+          "legendFormat": ":{{port}}",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "piechart",
+      "title": "Flows by Node",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 14,
+        "w": 6,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats by (kubernetes.pod_node_name) count() as flows | sort by (flows desc)",
+          "legendFormat": "{{kubernetes.pod_node_name}}",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "Dropped Flows & Policy Denials",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Dropped Flows by Source → Destination & Reason",
+      "description": "Click any Source NS, Dest NS, or Port cell to filter the dashboard.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "purple",
+                        "index": 0,
+                        "text": "world"
+                      },
+                      "kube-apiserver": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "kube-apiserver"
+                      },
+                      "host": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "host"
+                      },
+                      "remote-node": {
+                        "color": "orange",
+                        "index": 3,
+                        "text": "remote-node"
+                      },
+                      "ingress": {
+                        "color": "yellow",
+                        "index": 4,
+                        "text": "ingress"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Source NS = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=${__value.raw:percentencode}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset NS filters (All)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=All&var-destination_namespace=All&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dest NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "purple",
+                        "index": 0,
+                        "text": "world"
+                      },
+                      "kube-apiserver": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "kube-apiserver"
+                      },
+                      "host": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "host"
+                      },
+                      "remote-node": {
+                        "color": "orange",
+                        "index": 3,
+                        "text": "remote-node"
+                      },
+                      "ingress": {
+                        "color": "yellow",
+                        "index": 4,
+                        "text": "ingress"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Dest NS = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&var-destination_namespace=${__value.raw:percentencode}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset NS filters (All)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=All&var-destination_namespace=All&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Port"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 92
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "53": {
+                        "color": "dark-blue",
+                        "index": 0,
+                        "text": "53"
+                      },
+                      "80": {
+                        "color": "dark-green",
+                        "index": 1,
+                        "text": "80"
+                      },
+                      "443": {
+                        "color": "dark-green",
+                        "index": 2,
+                        "text": "443"
+                      },
+                      "5432": {
+                        "color": "dark-purple",
+                        "index": 3,
+                        "text": "5432"
+                      },
+                      "6379": {
+                        "color": "dark-red",
+                        "index": 4,
+                        "text": "6379"
+                      },
+                      "6443": {
+                        "color": "dark-orange",
+                        "index": 5,
+                        "text": "6443"
+                      },
+                      "8080": {
+                        "color": "dark-blue",
+                        "index": 6,
+                        "text": "8080"
+                      },
+                      "8081": {
+                        "color": "dark-blue",
+                        "index": 7,
+                        "text": "8081"
+                      },
+                      "10250": {
+                        "color": "dark-orange",
+                        "index": 8,
+                        "text": "10250"
+                      },
+                      "ICMPv4": {
+                        "color": "dark-yellow",
+                        "index": 9,
+                        "text": "ICMPv4"
+                      },
+                      "ICMPv6": {
+                        "color": "dark-yellow",
+                        "index": 10,
+                        "text": "ICMPv6"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Port = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&var-port=${__value.raw:percentencode}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Drop Reason"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 215
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "POLICY_DENIED": {
+                        "color": "dark-red",
+                        "index": 0,
+                        "text": "POLICY_DENIED"
+                      },
+                      "TTL_EXCEEDED": {
+                        "color": "dark-orange",
+                        "index": 1,
+                        "text": "TTL_EXCEEDED"
+                      },
+                      "STALE_OR_UNROUTABLE_IP": {
+                        "color": "dark-yellow",
+                        "index": 2,
+                        "text": "STALE_OR_UNROUTABLE_IP"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Flows"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source App"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter App = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=${__value.raw:percentencode}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset App filter (.*)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=.*",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dest App"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter App = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=${__value.raw:percentencode}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset App filter (.*)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=.*",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Flows",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "indexByName": {
+              "src_ns": 0,
+              "src_app": 1,
+              "dst_ns": 2,
+              "dst_app": 3,
+              "port": 4,
+              "flow.drop_reason_desc": 5,
+              "Value": 6
+            },
+            "renameByName": {
+              "src_ns": "Source NS",
+              "src_app": "Source App",
+              "dst_ns": "Dest NS",
+              "dst_app": "Dest App",
+              "port": "Port",
+              "flow.drop_reason_desc": "Drop Reason",
+              "Value": "Flows"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:=\"DROPPED\" AND kubernetes.pod_node_name:in($node) AND (flow.l4.TCP.destination_port:in($port) OR flow.l4.UDP.destination_port:in($port)) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | format \"<flow.l4.TCP.destination_port><flow.l4.UDP.destination_port>\" as port | format if (port:=\"\" AND flow.l4.ICMPv4.type:*) \"ICMPv4\" as port | format if (port:=\"\" AND flow.l4.ICMPv6.type:*) \"ICMPv6\" as port | format if (port:=\"\") \"-\" as port | stats by (src_ns, src_app, dst_ns, dst_app, port, flow.drop_reason_desc) count() as flows | sort by (flows desc) | limit 150",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "type": "row",
+      "title": "NetworkPolicy Discovery (Workload-to-Workload & Ports)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 31,
+      "type": "table",
+      "title": "Namespace-to-Namespace Matrix",
+      "description": "Click any Source NS or Dest NS to filter the entire dashboard.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 10,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "purple",
+                        "index": 0,
+                        "text": "world"
+                      },
+                      "kube-apiserver": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "kube-apiserver"
+                      },
+                      "host": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "host"
+                      },
+                      "remote-node": {
+                        "color": "orange",
+                        "index": 3,
+                        "text": "remote-node"
+                      },
+                      "ingress": {
+                        "color": "yellow",
+                        "index": 4,
+                        "text": "ingress"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Source NS = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=${__value.raw:percentencode}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset NS filters (All)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=All&var-destination_namespace=All&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dest NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "purple",
+                        "index": 0,
+                        "text": "world"
+                      },
+                      "kube-apiserver": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "kube-apiserver"
+                      },
+                      "host": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "host"
+                      },
+                      "remote-node": {
+                        "color": "orange",
+                        "index": 3,
+                        "text": "remote-node"
+                      },
+                      "ingress": {
+                        "color": "yellow",
+                        "index": 4,
+                        "text": "ingress"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Dest NS = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&var-destination_namespace=${__value.raw:percentencode}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset NS filters (All)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=All&var-destination_namespace=All&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "FORWARDED": {
+                        "color": "green",
+                        "index": 0,
+                        "text": "FORWARDED"
+                      },
+                      "DROPPED": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "DROPPED"
+                      },
+                      "ERROR": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "ERROR"
+                      },
+                      "AUDIT": {
+                        "color": "blue",
+                        "index": 3,
+                        "text": "AUDIT"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Flows"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Flows",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "indexByName": {
+              "src_ns": 0,
+              "dst_ns": 1,
+              "flow.verdict": 2,
+              "Value": 3
+            },
+            "renameByName": {
+              "src_ns": "Source NS",
+              "dst_ns": "Dest NS",
+              "flow.verdict": "Verdict",
+              "Value": "Flows"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats by (src_ns, dst_ns, flow.verdict) count() as flows | sort by (flows desc) | limit 100",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "type": "table",
+      "title": "Top UDP Pairs (Source → Destination : Port)",
+      "description": "Click any Source NS, Dest NS, or Port to filter.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 33,
+        "w": 14,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "purple",
+                        "index": 0,
+                        "text": "world"
+                      },
+                      "kube-apiserver": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "kube-apiserver"
+                      },
+                      "host": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "host"
+                      },
+                      "remote-node": {
+                        "color": "orange",
+                        "index": 3,
+                        "text": "remote-node"
+                      },
+                      "ingress": {
+                        "color": "yellow",
+                        "index": 4,
+                        "text": "ingress"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Source NS = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=${__value.raw:percentencode}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset NS filters (All)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=All&var-destination_namespace=All&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dest NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "purple",
+                        "index": 0,
+                        "text": "world"
+                      },
+                      "kube-apiserver": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "kube-apiserver"
+                      },
+                      "host": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "host"
+                      },
+                      "remote-node": {
+                        "color": "orange",
+                        "index": 3,
+                        "text": "remote-node"
+                      },
+                      "ingress": {
+                        "color": "yellow",
+                        "index": 4,
+                        "text": "ingress"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Dest NS = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&var-destination_namespace=${__value.raw:percentencode}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset NS filters (All)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=All&var-destination_namespace=All&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Port"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 92
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "53": {
+                        "color": "dark-blue",
+                        "index": 0,
+                        "text": "53"
+                      },
+                      "80": {
+                        "color": "dark-green",
+                        "index": 1,
+                        "text": "80"
+                      },
+                      "443": {
+                        "color": "dark-green",
+                        "index": 2,
+                        "text": "443"
+                      },
+                      "5432": {
+                        "color": "dark-purple",
+                        "index": 3,
+                        "text": "5432"
+                      },
+                      "6379": {
+                        "color": "dark-red",
+                        "index": 4,
+                        "text": "6379"
+                      },
+                      "6443": {
+                        "color": "dark-orange",
+                        "index": 5,
+                        "text": "6443"
+                      },
+                      "8080": {
+                        "color": "dark-blue",
+                        "index": 6,
+                        "text": "8080"
+                      },
+                      "8081": {
+                        "color": "dark-blue",
+                        "index": 7,
+                        "text": "8081"
+                      },
+                      "10250": {
+                        "color": "dark-orange",
+                        "index": 8,
+                        "text": "10250"
+                      },
+                      "ICMPv4": {
+                        "color": "dark-yellow",
+                        "index": 9,
+                        "text": "ICMPv4"
+                      },
+                      "ICMPv6": {
+                        "color": "dark-yellow",
+                        "index": 10,
+                        "text": "ICMPv6"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Port = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&var-port=${__value.raw:percentencode}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "FORWARDED": {
+                        "color": "green",
+                        "index": 0,
+                        "text": "FORWARDED"
+                      },
+                      "DROPPED": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "DROPPED"
+                      },
+                      "ERROR": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "ERROR"
+                      },
+                      "AUDIT": {
+                        "color": "blue",
+                        "index": 3,
+                        "text": "AUDIT"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Flows"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source App"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter App = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=${__value.raw:percentencode}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset App filter (.*)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=.*",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dest App"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter App = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=${__value.raw:percentencode}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset App filter (.*)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=.*",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Flows",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "indexByName": {
+              "src_ns": 0,
+              "src_app": 1,
+              "dst_ns": 2,
+              "dst_app": 3,
+              "flow.l4.UDP.destination_port": 4,
+              "flow.verdict": 5,
+              "Value": 6
+            },
+            "renameByName": {
+              "src_ns": "Source NS",
+              "src_app": "Source App",
+              "dst_ns": "Dest NS",
+              "dst_app": "Dest App",
+              "flow.l4.UDP.destination_port": "Port",
+              "flow.verdict": "Verdict",
+              "Value": "Flows"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.l4.UDP.destination_port:* AND flow.l4.UDP.destination_port:in($port) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats by (src_ns, src_app, dst_ns, dst_app, flow.l4.UDP.destination_port, flow.verdict) count() as flows | sort by (flows desc) | limit 100",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "table",
+      "title": "Top TCP Pairs (Source → Destination : Port)",
+      "description": "Click any Source NS, Dest NS, or Port to filter.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true,
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "purple",
+                        "index": 0,
+                        "text": "world"
+                      },
+                      "kube-apiserver": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "kube-apiserver"
+                      },
+                      "host": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "host"
+                      },
+                      "remote-node": {
+                        "color": "orange",
+                        "index": 3,
+                        "text": "remote-node"
+                      },
+                      "ingress": {
+                        "color": "yellow",
+                        "index": 4,
+                        "text": "ingress"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Source NS = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=${__value.raw:percentencode}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset NS filters (All)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=All&var-destination_namespace=All&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dest NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "purple",
+                        "index": 0,
+                        "text": "world"
+                      },
+                      "kube-apiserver": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "kube-apiserver"
+                      },
+                      "host": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "host"
+                      },
+                      "remote-node": {
+                        "color": "orange",
+                        "index": 3,
+                        "text": "remote-node"
+                      },
+                      "ingress": {
+                        "color": "yellow",
+                        "index": 4,
+                        "text": "ingress"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Dest NS = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&var-destination_namespace=${__value.raw:percentencode}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset NS filters (All)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=All&var-destination_namespace=All&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Port"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 92
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "53": {
+                        "color": "dark-blue",
+                        "index": 0,
+                        "text": "53"
+                      },
+                      "80": {
+                        "color": "dark-green",
+                        "index": 1,
+                        "text": "80"
+                      },
+                      "443": {
+                        "color": "dark-green",
+                        "index": 2,
+                        "text": "443"
+                      },
+                      "5432": {
+                        "color": "dark-purple",
+                        "index": 3,
+                        "text": "5432"
+                      },
+                      "6379": {
+                        "color": "dark-red",
+                        "index": 4,
+                        "text": "6379"
+                      },
+                      "6443": {
+                        "color": "dark-orange",
+                        "index": 5,
+                        "text": "6443"
+                      },
+                      "8080": {
+                        "color": "dark-blue",
+                        "index": 6,
+                        "text": "8080"
+                      },
+                      "8081": {
+                        "color": "dark-blue",
+                        "index": 7,
+                        "text": "8081"
+                      },
+                      "10250": {
+                        "color": "dark-orange",
+                        "index": 8,
+                        "text": "10250"
+                      },
+                      "ICMPv4": {
+                        "color": "dark-yellow",
+                        "index": 9,
+                        "text": "ICMPv4"
+                      },
+                      "ICMPv6": {
+                        "color": "dark-yellow",
+                        "index": 10,
+                        "text": "ICMPv6"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Port = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&var-port=${__value.raw:percentencode}&${app:queryparam}",
+                    "targetBlank": false
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "transparent"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "FORWARDED": {
+                        "color": "green",
+                        "index": 0,
+                        "text": "FORWARDED"
+                      },
+                      "DROPPED": {
+                        "color": "red",
+                        "index": 1,
+                        "text": "DROPPED"
+                      },
+                      "ERROR": {
+                        "color": "orange",
+                        "index": 2,
+                        "text": "ERROR"
+                      },
+                      "AUDIT": {
+                        "color": "blue",
+                        "index": 3,
+                        "text": "AUDIT"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Flows"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source App"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter App = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=${__value.raw:percentencode}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset App filter (.*)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=.*",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dest App"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter App = ${__value.raw}",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=${__value.raw:percentencode}",
+                    "targetBlank": false
+                  },
+                  {
+                    "title": "Reset App filter (.*)",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=.*",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Flows",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "indexByName": {
+              "src_ns": 0,
+              "src_app": 1,
+              "dst_ns": 2,
+              "dst_app": 3,
+              "flow.l4.TCP.destination_port": 4,
+              "flow.verdict": 5,
+              "Value": 6
+            },
+            "renameByName": {
+              "src_ns": "Source NS",
+              "src_app": "Source App",
+              "dst_ns": "Dest NS",
+              "dst_app": "Dest App",
+              "flow.l4.TCP.destination_port": "Port",
+              "flow.verdict": "Verdict",
+              "Value": "Flows"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.l4.TCP.destination_port:* AND flow.l4.TCP.destination_port:in($port) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | stats by (src_ns, src_app, dst_ns, dst_app, flow.l4.TCP.destination_port, flow.verdict) count() as flows | sort by (flows desc) | limit 150",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "type": "row",
+      "title": "L7 DNS & External FQDN Egress",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 41,
+          "type": "table",
+          "title": "External Egress / Destination Names & DNS Queries",
+          "description": "Populates automatically once Cilium L7 DNS inspection rules are enabled.",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 53,
+            "w": 24,
+            "h": 9
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "auto",
+                "filterable": true,
+                "inspect": false
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Source NS"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 150
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "world": {
+                            "color": "purple",
+                            "index": 0,
+                            "text": "world"
+                          },
+                          "kube-apiserver": {
+                            "color": "red",
+                            "index": 1,
+                            "text": "kube-apiserver"
+                          },
+                          "host": {
+                            "color": "orange",
+                            "index": 2,
+                            "text": "host"
+                          },
+                          "remote-node": {
+                            "color": "orange",
+                            "index": 3,
+                            "text": "remote-node"
+                          },
+                          "ingress": {
+                            "color": "yellow",
+                            "index": 4,
+                            "text": "ingress"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Filter Source NS = ${__value.raw}",
+                        "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=${__value.raw:percentencode}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                        "targetBlank": false
+                      },
+                      {
+                        "title": "Reset NS filters (All)",
+                        "url": "/d/${__dashboard.uid}?${__url_time_range}&var-source_namespace=All&var-destination_namespace=All&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&${app:queryparam}",
+                        "targetBlank": false
+                      }
+                    ]
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "text"
+                    }
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "text",
+                          "value": null
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Port"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 92
+                  },
+                  {
+                    "id": "custom.align",
+                    "value": "center"
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-background",
+                      "mode": "basic"
+                    }
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "53": {
+                            "color": "dark-blue",
+                            "index": 0,
+                            "text": "53"
+                          },
+                          "80": {
+                            "color": "dark-green",
+                            "index": 1,
+                            "text": "80"
+                          },
+                          "443": {
+                            "color": "dark-green",
+                            "index": 2,
+                            "text": "443"
+                          },
+                          "5432": {
+                            "color": "dark-purple",
+                            "index": 3,
+                            "text": "5432"
+                          },
+                          "6379": {
+                            "color": "dark-red",
+                            "index": 4,
+                            "text": "6379"
+                          },
+                          "6443": {
+                            "color": "dark-orange",
+                            "index": 5,
+                            "text": "6443"
+                          },
+                          "8080": {
+                            "color": "dark-blue",
+                            "index": 6,
+                            "text": "8080"
+                          },
+                          "8081": {
+                            "color": "dark-blue",
+                            "index": 7,
+                            "text": "8081"
+                          },
+                          "10250": {
+                            "color": "dark-orange",
+                            "index": 8,
+                            "text": "10250"
+                          },
+                          "ICMPv4": {
+                            "color": "dark-yellow",
+                            "index": 9,
+                            "text": "ICMPv4"
+                          },
+                          "ICMPv6": {
+                            "color": "dark-yellow",
+                            "index": 10,
+                            "text": "ICMPv6"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Filter Port = ${__value.raw}",
+                        "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&var-port=${__value.raw:percentencode}&${app:queryparam}",
+                        "targetBlank": false
+                      }
+                    ]
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "transparent"
+                    }
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "transparent",
+                          "value": null
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Verdict"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 115
+                  },
+                  {
+                    "id": "custom.align",
+                    "value": "center"
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "FORWARDED": {
+                            "color": "green",
+                            "index": 0,
+                            "text": "FORWARDED"
+                          },
+                          "DROPPED": {
+                            "color": "red",
+                            "index": 1,
+                            "text": "DROPPED"
+                          },
+                          "ERROR": {
+                            "color": "orange",
+                            "index": 2,
+                            "text": "ERROR"
+                          },
+                          "AUDIT": {
+                            "color": "blue",
+                            "index": 3,
+                            "text": "AUDIT"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "text"
+                    }
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "text",
+                          "value": null
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Flows"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "short"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "basic",
+                      "valueDisplayMode": "text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Source App"
+                },
+                "properties": [
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Filter App = ${__value.raw}",
+                        "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=${__value.raw:percentencode}",
+                        "targetBlank": false
+                      },
+                      {
+                        "title": "Reset App filter (.*)",
+                        "url": "/d/${__dashboard.uid}?${__url_time_range}&${source_namespace:queryparam}&${destination_namespace:queryparam}&${verdict:queryparam}&${node:queryparam}&${port:queryparam}&var-app=.*",
+                        "targetBlank": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "sortBy": [
+              {
+                "displayName": "Flows",
+                "desc": true
+              }
+            ],
+            "footer": {
+              "show": false
+            }
+          },
+          "transformations": [
+            {
+              "id": "labelsToFields",
+              "options": {
+                "mode": "columns"
+              }
+            },
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "__name__": true
+                },
+                "indexByName": {
+                  "src_ns": 0,
+                  "src_app": 1,
+                  "flow.destination_names": 2,
+                  "flow.l7.dns.query": 3,
+                  "port": 4,
+                  "flow.verdict": 5,
+                  "Value": 6
+                },
+                "renameByName": {
+                  "src_ns": "Source NS",
+                  "src_app": "Source App",
+                  "flow.destination_names": "Destination FQDN",
+                  "flow.l7.dns.query": "DNS Query",
+                  "port": "Port",
+                  "flow.verdict": "Verdict",
+                  "Value": "Flows"
+                }
+              }
+            }
+          ],
+          "targets": [
+            {
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "${DS_VICTORIALOGS}"
+              },
+              "editorMode": "code",
+              "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND (flow.destination_names:* OR flow.l7.dns.query:*) | format if (flow.source.namespace:=\"\") \"id:<flow.source.identity>\" as src_ns | format if (flow.source.namespace:*) \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format if (flow.destination.namespace:=\"\") \"id:<flow.destination.identity>\" as dst_ns | format if (flow.destination.namespace:*) \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\" AND flow.source.namespace:*) \"id:<flow.source.identity>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\" AND flow.destination.namespace:*) \"id:<flow.destination.identity>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | filter (src_app:~\"$app\" OR dst_app:~\"$app\") | format \"<flow.l4.TCP.destination_port><flow.l4.UDP.destination_port>\" as port | format if (port:=\"\" AND flow.l4.ICMPv4.type:*) \"ICMPv4\" as port | format if (port:=\"\" AND flow.l4.ICMPv6.type:*) \"ICMPv6\" as port | format if (port:=\"\") \"-\" as port | stats by (src_ns, src_app, flow.destination_names, flow.l7.dns.query, port, flow.verdict) count() as flows | sort by (flows desc) | limit 100",
+              "queryType": "stats",
+              "refId": "A"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 40,
+  "tags": [
+    "cilium",
+    "hubble",
+    "network",
+    "victorialogs",
+    "netpol"
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_VICTORIALOGS",
+        "label": "VictoriaLogs",
+        "type": "datasource",
+        "query": "victoriametrics-logs-datasource",
+        "refresh": 1,
+        "includeAll": false,
+        "current": {}
+      },
+      {
+        "name": "source_namespace",
+        "label": "Source NS",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "${DS_VICTORIALOGS}"
+        },
+        "query": {
+          "field": "flow.source.namespace",
+          "limit": 100,
+          "query": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND flow.verdict:*",
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery",
+          "type": "fieldValue"
+        },
+        "includeAll": true,
+        "allValue": "*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "destination_namespace",
+        "label": "Dest NS",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "${DS_VICTORIALOGS}"
+        },
+        "query": {
+          "field": "flow.destination.namespace",
+          "limit": 100,
+          "query": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND flow.verdict:*",
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery",
+          "type": "fieldValue"
+        },
+        "includeAll": true,
+        "allValue": "*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "app",
+        "label": "App (.* = all)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "selected": false,
+          "text": ".*",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "verdict",
+        "label": "Verdict",
+        "type": "custom",
+        "query": "FORWARDED,DROPPED,ERROR,AUDIT",
+        "includeAll": true,
+        "allValue": "*",
+        "multi": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "node",
+        "label": "Node",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "${DS_VICTORIALOGS}"
+        },
+        "query": {
+          "field": "kubernetes.pod_node_name",
+          "limit": 20,
+          "query": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND flow.verdict:*",
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery",
+          "type": "fieldValue"
+        },
+        "includeAll": true,
+        "allValue": "*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "port",
+        "label": "Port (* = all)",
+        "type": "textbox",
+        "query": "*",
+        "current": {
+          "selected": false,
+          "text": "*",
+          "value": "*"
+        }
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Hubble Network Flows (VictoriaLogs)",
+  "uid": "hubble-network-flows-vl",
+  "version": 8
+}

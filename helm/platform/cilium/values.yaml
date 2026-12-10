@@ -15,12 +15,36 @@ cilium:
   k8sClientRateLimit:
     qps: 20
     burst: 40
+  # Relay/UI remain optional; static export to VictoriaLogs + Grafana provides low-footprint flow observability.
   hubble:
     enabled: true
     relay:
       enabled: false
     ui:
       enabled: false
+    export:
+      static:
+        enabled: true
+        filePath: stdout
+        aggregationInterval: "60s"
+        fieldAggregate:
+          - source.namespace
+          - source.workloads
+          - source.identity
+          - destination.namespace
+          - destination.workloads
+          - destination.identity
+          - destination_names
+          - l4.TCP.destination_port
+          - l4.UDP.destination_port
+          - l4.ICMPv4
+          - l4.ICMPv6
+          - verdict
+          - traffic_direction
+          - drop_reason_desc
+          - l7.dns.query
+        allowList:
+          - '{"verdict":["FORWARDED","DROPPED","ERROR","AUDIT"],"reply":[false]}'
 # Homelab L2 load balancer IPs
 ciliumLB:
   enabled: false

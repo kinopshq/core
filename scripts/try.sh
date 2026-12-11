@@ -16,20 +16,24 @@ REF=${KSTACK_REF:-main}
 DIR=${KSTACK_DIR:-$HOME/kinops-try}
 
 # Colors: only on a terminal, honour NO_COLOR and TERM=dumb (bash 3.2 safe).
-# COLOR_* are for stdout; COLOR_FATAL / COLOR_STDERR_RESET for stderr (errors).
 use_color() { [ -t "$1" ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; }
 if use_color 1; then
-  COLOR_TITLE=$'\033[1;36m' COLOR_DIM=$'\033[2m' COLOR_RESET=$'\033[0m'
+  COLOR_TITLE=$'\033[1;36m' COLOR_OK=$'\033[32m' COLOR_WARN=$'\033[33m' COLOR_ERROR=$'\033[31m'
+  COLOR_DIM=$'\033[2m' COLOR_RESET=$'\033[0m'
 else
-  COLOR_TITLE='' COLOR_DIM='' COLOR_RESET=''
+  COLOR_TITLE='' COLOR_OK='' COLOR_WARN='' COLOR_ERROR='' COLOR_DIM='' COLOR_RESET=''
 fi
 if use_color 2; then
   COLOR_FATAL=$'\033[1;31m' COLOR_STDERR_RESET=$'\033[0m'
 else
   COLOR_FATAL='' COLOR_STDERR_RESET=''
 fi
-log() { printf '%s[kinops]%s %s\n' "$COLOR_TITLE" "$COLOR_RESET" "$*"; }
-die() { printf '%serror:%s %s\n' "$COLOR_FATAL" "$COLOR_STDERR_RESET" "$*" >&2; exit 1; }
+section() { printf '\n%s==> %s%s\n' "$COLOR_TITLE" "$*" "$COLOR_RESET"; }
+ok()      { printf '  %sOK%s   %s\n' "$COLOR_OK" "$COLOR_RESET" "$*"; }
+warn()    { printf '  %sWARN%s %s\n' "$COLOR_WARN" "$COLOR_RESET" "$*"; }
+ko()      { printf '  %sKO%s   %s\n' "$COLOR_ERROR" "$COLOR_RESET" "$*"; }
+info()    { printf '  %s%s%s\n' "$COLOR_DIM" "$*" "$COLOR_RESET"; }
+die()     { printf '%s[kinops] ERROR:%s %s\n' "$COLOR_FATAL" "$COLOR_STDERR_RESET" "$*" >&2; exit 1; }
 # ---------------------------------------------------------------- kubectl context
 # KSTACK_CONTEXT (alias KINOPS_CONTEXT): the kubectl context to target, asked by select_kube_context.
 # Every kubectl / helm call goes through these wrappers (--context / --kube-context): the kubeconfig is never changed.
@@ -86,7 +90,7 @@ ctx_abort() {
 # (arrows or j/k, Enter = confirm, q / Esc / Ctrl+C = abort), current context pre-selected.
 select_kube_context() {
   local action=${1:-install} ctx="${KSTACK_CONTEXT:-${KINOPS_CONTEXT:-}}" current line c i n sel=-1
-  local key k1 k2 cols=80 size title name screen on="" dim="" off="" t_on="" t_off=""
+  local key k1 k2 cols=80 size title name screen on="" dim="" off=""
   local ctxs=() list=none
   local kbin
   kbin=$(type -P kubectl) || die "kubectl not found in PATH"
@@ -102,6 +106,11 @@ select_kube_context() {
       if [ "$c" = "$ctx" ]; then
         KSTACK_CONTEXT=$ctx
         export KSTACK_CONTEXT
+        if [ "${KSTACK_CONTEXT_SELECTED:-}" != 1 ]; then
+          section "Target cluster"
+          ok "kubectl context: $KSTACK_CONTEXT"
+          export KSTACK_CONTEXT_SELECTED=1
+        fi
         return 0
       fi
     done
@@ -124,9 +133,6 @@ select_kube_context() {
     fi
     i=$((i + 1))
   done
-  if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
-    t_on=$'\033[1;36m' t_off=$'\033[0m'
-  fi
   # No one to ask: the current context
   if [ -n "${KSTACK_YES:-}" ] || [ -n "${KINOPS_YES:-}" ] || [ "${TERM:-dumb}" = dumb ] \
      || ! { : </dev/tty; } 2>/dev/null || ! CTX_STTY=$(stty -g </dev/tty 2>/dev/null) || [ -z "$CTX_STTY" ]; then
@@ -136,7 +142,11 @@ select_kube_context() {
     fi
     KSTACK_CONTEXT=$current
     export KSTACK_CONTEXT
-    printf '%s[kinops]%s kubectl context: %s\n' "$t_on" "$t_off" "$KSTACK_CONTEXT"
+    if [ "${KSTACK_CONTEXT_SELECTED:-}" != 1 ]; then
+      section "Target cluster"
+      ok "kubectl context: $KSTACK_CONTEXT"
+      export KSTACK_CONTEXT_SELECTED=1
+    fi
     return 0
   fi
   if [ "$sel" -lt 0 ]; then
@@ -214,13 +224,19 @@ select_kube_context() {
   ctx_restore
   KSTACK_CONTEXT=${ctxs[$sel]}
   export KSTACK_CONTEXT
-  printf '%s[kinops]%s kubectl context: %s\n' "$t_on" "$t_off" "$KSTACK_CONTEXT"
+  if [ "${KSTACK_CONTEXT_SELECTED:-}" != 1 ]; then
+    section "Target cluster"
+    ok "kubectl context: $KSTACK_CONTEXT"
+    export KSTACK_CONTEXT_SELECTED=1
+  fi
 }
 
 # ---------------------------------------------------------------- prerequisites
+section "Prerequisites"
 for tool in kubectl helm git; do
   type -P "$tool" >/dev/null \
     || die "$tool is required (https://helm.sh/docs/intro/install, https://kubernetes.io/docs/tasks/tools)"
+  ok "$tool found"
 done
 if ! command -v yq >/dev/null; then
   mkdir -p "$DIR/.bin"
@@ -232,11 +248,15 @@ if ! command -v yq >/dev/null; then
       x86_64) arch=amd64 ;;
       aarch64|arm64) arch=arm64 ;;
     esac
-    log "fetching yq ($os/$arch)"
+    info "fetching yq ($os/$arch)"
     curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_${os}_${arch}" -o "$DIR/.bin/yq"
     chmod +x "$DIR/.bin/yq"
   fi
+  ok "yq ready"
+else
+  ok "yq found"
 fi
+
 # Where it goes, before touching anything: pick the kubectl context (Enter = confirm; KINOPS_YES=1 or KSTACK_YES=1:
 # the current one). Exported: install.sh uses it without asking again. Uninstall still asks before deleting.
 if [ "${1:-}" = uninstall ]; then
@@ -251,6 +271,7 @@ if ! kubectl version --request-timeout=10s >/dev/null 2>&1; then
   die "no reachable cluster in kubectl context $(active_context).
   No Kubernetes? k3s in one minute: curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC=\"--disable traefik\" sh -"
 fi
+ok "cluster reachable"
 
 # Our public repo at $REF, in $DIR/src (updated if already there)
 if [ -d "$DIR/src/.git" ]; then
@@ -265,23 +286,22 @@ APPSET=argocd/applications/platform/appset.yaml
 # ---------------------------------------------------------------- uninstall
 # install.sh uninstall removes everything the platform created (it asks first), then the demo files go too.
 if [ "${1:-}" = uninstall ]; then
-  log "uninstall: the platform, then $DIR (the demo files)"
   bash install.sh uninstall
+  info "removing $DIR (the demo files)"
   case "$DIR" in
     ""|/|"$HOME"|"$HOME/") die "refusing to delete $DIR" ;;
   esac
   cd /
   rm -rf -- "$DIR"
-  log "deleted $DIR"
+  ok "deleted $DIR"
   exit 0
 fi
 
 # ---------------------------------------------------------------- demo settings (local only, never pushed)
+section "Demo setup"
 ip=${KSTACK_IP:-$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')}
 dom=$ip.sslip.io
-if [ -n "${KSTACK_VERBOSE:-}" ]; then
-  log "demo on context $(active_context), https://*.$dom, release $REF"
-fi
+info "demo on context $(active_context), https://*.$dom, release $REF"
 # A demo has no fork: ArgoCD reads OUR public repo at $REF (its cluster.yaml says example.com).
 # So, and ONLY in this demo, the root Application pins $REF and overrides global.domain.
 # A real install has none of this: ./install.sh writes your settings into your fork.
@@ -344,15 +364,9 @@ REF="$REF" PATCHES="$patches" yq -i '
 if [ "${1:-}" != first-app ] || ! kubectl -n argocd get application app-of-apps >/dev/null 2>&1; then
   KSTACK_DEMO=1 KSTACK_PWD=$KSTACK_PWD bash install.sh install || exit $?
   raw=https://raw.githubusercontent.com/kinopshq/core/main/scripts
-  # section TITLE WIDTH: "─── TITLE ─────" (WIDTH dashes after the title)
-  section() {
-    local dashes
-    dashes=$(printf '%*s' "$2" '')
-    printf '\n %s─── %s %s%s\n' "$COLOR_DIM" "$1" "${dashes// /─}" "$COLOR_RESET"
-  }
-  section "Next steps" 39
+  section "Next steps"
   printf ' %-16s %s\n' "1. Real install" "curl -fsSL $raw/install.sh | bash" "2. More packs" "https://kinops.dev"
-  section Remove 43
+  section "Remove"
   printf ' %s\n' "curl -fsSL $raw/try.sh | bash -s uninstall"
 fi
 # install.sh asks "Deploy your first app?" (KSTACK_FIRST_APP), unless that is what you ran

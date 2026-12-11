@@ -13,20 +13,24 @@ UPSTREAM=https://github.com/kinopshq/core
 DIR=${KSTACK_DIR:-$HOME/kinops}
 
 # Colors: only on a terminal, honour NO_COLOR and TERM=dumb (bash 3.2 safe).
-# COLOR_* are for stdout; COLOR_FATAL / COLOR_STDERR_RESET for stderr (errors).
 use_color() { [ -t "$1" ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; }
 if use_color 1; then
-  COLOR_TITLE=$'\033[1;36m' COLOR_RESET=$'\033[0m'
+  COLOR_TITLE=$'\033[1;36m' COLOR_OK=$'\033[32m' COLOR_WARN=$'\033[33m' COLOR_ERROR=$'\033[31m'
+  COLOR_DIM=$'\033[2m' COLOR_RESET=$'\033[0m'
 else
-  COLOR_TITLE='' COLOR_RESET=''
+  COLOR_TITLE='' COLOR_OK='' COLOR_WARN='' COLOR_ERROR='' COLOR_DIM='' COLOR_RESET=''
 fi
 if use_color 2; then
   COLOR_FATAL=$'\033[1;31m' COLOR_STDERR_RESET=$'\033[0m'
 else
   COLOR_FATAL='' COLOR_STDERR_RESET=''
 fi
-log() { printf '%s[kinops]%s %s\n' "$COLOR_TITLE" "$COLOR_RESET" "$*"; }
-die() { printf '%serror:%s %s\n' "$COLOR_FATAL" "$COLOR_STDERR_RESET" "$*" >&2; exit 1; }
+section() { printf '\n%s==> %s%s\n' "$COLOR_TITLE" "$*" "$COLOR_RESET"; }
+ok()      { printf '  %sOK%s   %s\n' "$COLOR_OK" "$COLOR_RESET" "$*"; }
+warn()    { printf '  %sWARN%s %s\n' "$COLOR_WARN" "$COLOR_RESET" "$*"; }
+ko()      { printf '  %sKO%s   %s\n' "$COLOR_ERROR" "$COLOR_RESET" "$*"; }
+info()    { printf '  %s%s%s\n' "$COLOR_DIM" "$*" "$COLOR_RESET"; }
+die()     { printf '%s[kinops] ERROR:%s %s\n' "$COLOR_FATAL" "$COLOR_STDERR_RESET" "$*" >&2; exit 1; }
 # ---------------------------------------------------------------- kubectl context
 # KSTACK_CONTEXT (alias KINOPS_CONTEXT): the kubectl context to target, asked by select_kube_context.
 # Every kubectl / helm call goes through these wrappers (--context / --kube-context): the kubeconfig is never changed.
@@ -83,7 +87,7 @@ ctx_abort() {
 # (arrows or j/k, Enter = confirm, q / Esc / Ctrl+C = abort), current context pre-selected.
 select_kube_context() {
   local action=${1:-install} ctx="${KSTACK_CONTEXT:-${KINOPS_CONTEXT:-}}" current line c i n sel=-1
-  local key k1 k2 cols=80 size title name screen on="" dim="" off="" t_on="" t_off=""
+  local key k1 k2 cols=80 size title name screen on="" dim="" off=""
   local ctxs=() list=none
   local kbin
   kbin=$(type -P kubectl) || die "kubectl not found in PATH"
@@ -99,6 +103,11 @@ select_kube_context() {
       if [ "$c" = "$ctx" ]; then
         KSTACK_CONTEXT=$ctx
         export KSTACK_CONTEXT
+        if [ "${KSTACK_CONTEXT_SELECTED:-}" != 1 ]; then
+          section "Target cluster"
+          ok "kubectl context: $KSTACK_CONTEXT"
+          export KSTACK_CONTEXT_SELECTED=1
+        fi
         return 0
       fi
     done
@@ -121,9 +130,6 @@ select_kube_context() {
     fi
     i=$((i + 1))
   done
-  if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
-    t_on=$'\033[1;36m' t_off=$'\033[0m'
-  fi
   # No one to ask: the current context
   if [ -n "${KSTACK_YES:-}" ] || [ -n "${KINOPS_YES:-}" ] || [ "${TERM:-dumb}" = dumb ] \
      || ! { : </dev/tty; } 2>/dev/null || ! CTX_STTY=$(stty -g </dev/tty 2>/dev/null) || [ -z "$CTX_STTY" ]; then
@@ -133,7 +139,11 @@ select_kube_context() {
     fi
     KSTACK_CONTEXT=$current
     export KSTACK_CONTEXT
-    printf '%s[kinops]%s kubectl context: %s\n' "$t_on" "$t_off" "$KSTACK_CONTEXT"
+    if [ "${KSTACK_CONTEXT_SELECTED:-}" != 1 ]; then
+      section "Target cluster"
+      ok "kubectl context: $KSTACK_CONTEXT"
+      export KSTACK_CONTEXT_SELECTED=1
+    fi
     return 0
   fi
   if [ "$sel" -lt 0 ]; then
@@ -211,7 +221,11 @@ select_kube_context() {
   ctx_restore
   KSTACK_CONTEXT=${ctxs[$sel]}
   export KSTACK_CONTEXT
-  printf '%s[kinops]%s kubectl context: %s\n' "$t_on" "$t_off" "$KSTACK_CONTEXT"
+  if [ "${KSTACK_CONTEXT_SELECTED:-}" != 1 ]; then
+    section "Target cluster"
+    ok "kubectl context: $KSTACK_CONTEXT"
+    export KSTACK_CONTEXT_SELECTED=1
+  fi
 }
 
 # can_prompt: is there a terminal to ask questions on (also true under curl | bash)?
@@ -237,9 +251,11 @@ is_public_repo() {
 }
 
 # ---------------------------------------------------------------- prerequisites
+section "Prerequisites"
 for tool in kubectl helm git; do
   type -P "$tool" >/dev/null \
     || die "$tool is required (https://helm.sh/docs/intro/install, https://kubernetes.io/docs/tasks/tools)"
+  ok "$tool found"
 done
 if ! command -v yq >/dev/null; then
   mkdir -p "$DIR/.bin"
@@ -251,11 +267,15 @@ if ! command -v yq >/dev/null; then
       x86_64) arch=amd64 ;;
       aarch64|arm64) arch=arm64 ;;
     esac
-    log "fetching yq ($os/$arch)"
+    info "fetching yq ($os/$arch)"
     curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_${os}_${arch}" -o "$DIR/.bin/yq"
     chmod +x "$DIR/.bin/yq"
   fi
+  ok "yq ready"
+else
+  ok "yq found"
 fi
+
 # Where it goes, before touching anything: pick the kubectl context (Enter = confirm; KINOPS_YES=1 or KSTACK_YES=1:
 # the current one). Exported: install.sh uses it without asking again. Uninstall still asks before deleting.
 if [ "${1:-}" = uninstall ]; then
@@ -270,6 +290,7 @@ if ! kubectl version --request-timeout=10s >/dev/null 2>&1; then
   die "no reachable cluster in kubectl context $(active_context).
   No Kubernetes? k3s in one minute: curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC=\"--disable traefik\" sh -"
 fi
+ok "cluster reachable"
 
 SRC="$DIR/repo"
 if [ "${1:-}" = uninstall ]; then
@@ -285,6 +306,7 @@ if [ "${1:-}" = uninstall ]; then
     rm -rf -- "$tmp"
   fi
   [ -d "$DIR" ] || exit 0
+  info "removing $DIR"
   case "$DIR" in
     ""|/|"$HOME"|"$HOME/") die "refusing to delete $DIR" ;;
   esac
@@ -294,20 +316,21 @@ if [ "${1:-}" = uninstall ]; then
     changes=$(git -C "$DIR/repo" status --porcelain; git -C "$DIR/repo" log --oneline --branches --not --remotes)
   fi
   if [ -n "$changes" ]; then
-    log "$DIR/repo has changes that are not in your fork:"
+    warn "$DIR/repo has changes that are not in your fork:"
     printf '%s\n' "$changes" | sed 's/^/    /'
     case "$(ask "${KSTACK_YES:+yes}" "Delete $DIR anyway? yes/no" no)" in
       y|Y|yes) ;;
-      *) log "kept $DIR"; exit 0 ;;
+      *) info "kept $DIR"; exit 0 ;;
     esac
   fi
   cd /
   rm -rf -- "$DIR"
-  log "deleted $DIR"
+  ok "deleted $DIR"
   exit 0
 fi
 
 # ---------------------------------------------------------------- your fork
+section "Fork"
 KSTACK_REPO=$(ask "${KSTACK_REPO:-}" "Your fork of kinopshq/core, HTTPS URL" "")
 if [ -z "$KSTACK_REPO" ]; then
   die "a GitOps repo is required: fork $UPSTREAM first (or run https://raw.githubusercontent.com/kinopshq/core/main/scripts/try.sh for a demo)"
@@ -339,5 +362,5 @@ fi
 if [ ! -f "$SRC/install.sh" ] || [ ! -f "$SRC/cluster.yaml" ]; then
   die "$KSTACK_REPO does not look like a kinopshq/core fork (no install.sh / cluster.yaml)"
 fi
-log "your fork: $SRC (edit, commit, push: ArgoCD applies it; rerun: cd $SRC && ./install.sh)"
+info "your fork: $SRC (edit, commit, push: ArgoCD applies it; rerun: cd $SRC && ./install.sh)"
 exec bash "$SRC/install.sh" "$@"

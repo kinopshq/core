@@ -1913,7 +1913,7 @@ delete_apps() {
         still+=("$app")
       else
         clear_busy_line
-        printf '   %s✓%s %-20s deleted %s(%s)%s\n' "$COLOR_OK" "$COLOR_RESET" "$app" \
+        printf '  %sOK%s   %-20s deleted %s(%s)%s\n' "$COLOR_OK" "$COLOR_RESET" "$app" \
           "$COLOR_DIM" "$(duration $(( SECONDS - start )))" "$COLOR_RESET"
       fi
     done
@@ -1998,25 +1998,25 @@ uninstall() {
   section "Uninstall"
   info "This deletes, on $(active_context):"
   # One row per namespace: its pods and its volumes (PVCs: their data is lost)
-  printf '    %s%-22s %6s %6s %10s%s\n' "$COLOR_BOLD" NAMESPACE PODS PVCS STORAGE "$COLOR_RESET"
+  printf '  %s%-22s %6s %6s %10s%s\n' "$COLOR_BOLD" NAMESPACE PODS PVCS STORAGE "$COLOR_RESET"
   for n in ${owned[@]+"${owned[@]}"}; do
-    printf '    %-22s %6s %s\n' "$n" "$(kubectl -n "$n" get pods --no-headers 2>/dev/null | grep -c .)" \
+    printf '  %-22s %6s %s\n' "$n" "$(kubectl -n "$n" get pods --no-headers 2>/dev/null | grep -c .)" \
       "$(kubectl -n "$n" get pvc --no-headers -o custom-columns=S:.spec.resources.requests.storage 2>/dev/null \
         | awk '{v=$1+0; if ($1 ~ /Mi$/) v/=1024; if ($1 ~ /Ti$/) v*=1024; n++; t+=v}
                END {if (n) printf "%6d %8.1fGi", n, t; else printf "%6d %10s", 0, "-"}')"
   done
   if [ ${#owned[@]} -eq 0 ]; then
-    printf '    %-22s\n' none
+    printf '  %-22s\n' none
   fi
-  printf '    + ArgoCD, its Applications and the cluster-wide objects of the components\n'
+  printf '  + ArgoCD, its Applications and the cluster-wide objects of the components\n'
   for n in ${kept[@]+"${kept[@]}"}; do
-    printf '    %skept: namespace %s (not created by kinops)%s\n' "$COLOR_DIM" "$n" "$COLOR_RESET"
+    printf '  %skept: namespace %s (not created by kinops)%s\n' "$COLOR_DIM" "$n" "$COLOR_RESET"
   done
   if [ ${#apps_orphan[@]} -gt 0 ]; then
-    printf '    %skept: the resources of the Applications %s (not made by kinops)%s\n' \
+    printf '  %skept: the resources of the Applications %s (not made by kinops)%s\n' \
       "$COLOR_DIM" "${apps_orphan[*]}" "$COLOR_RESET"
   fi
-  printf '    %skept: CRDs, Cilium, your other namespaces%s\n' "$COLOR_DIM" "$COLOR_RESET"
+  printf '  %skept: CRDs, Cilium, your other namespaces%s\n' "$COLOR_DIM" "$COLOR_RESET"
   answer=$(ask "${KSTACK_YES:+yes}" "Delete all of this? yes/no" no)
   case "$answer" in
     y|Y|yes) ;;
@@ -2121,7 +2121,7 @@ uninstall() {
     fi
   fi
   for n in ${kept[@]+"${kept[@]}"}; do
-    printf '   %s-%s %-20s kept (not created by kinops)\n' "$COLOR_DIM" "$COLOR_RESET" "$n"
+    info "$n: kept (not created by kinops)"
   done
 
   # 7. The other cluster-wide objects of the components (ClusterRoles, ClusterIssuers, StorageClasses...), CRDs kept
@@ -2160,6 +2160,6 @@ case "$CMD" in
   install) header; select_kube_context install; setup; install; [ -n "${KSTACK_DEMO:-}" ] || first_app ;;   # try.sh asks it last
   configure) header; select_kube_context configure; setup force; install; first_app ;;
   first-app) KSTACK_FIRST_APP=${KSTACK_FIRST_APP-y}; first_app ;;   # asked for: no "Deploy?" question
-  uninstall) select_kube_context uninstall; uninstall ;;
+  uninstall) header; select_kube_context uninstall; uninstall ;;
   password) password "$PW_APP" ;;
 esac

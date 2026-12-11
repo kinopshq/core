@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.9](https://github.com/kinopshq/core/compare/v0.5.8...v0.5.9) (2026-12-11)
+
+
+### Features
+
+* **installer:** homelab bootstrap style and interactive /etc/hosts management ([#188](https://github.com/kinopshq/core/issues/188)) ([a10006c](https://github.com/kinopshq/core/commit/a10006c6960e07d007fd337072d5faaf5b707413))
+* **monitoring:** add Hubble static flow export and VictoriaLogs dashboard ([#187](https://github.com/kinopshq/core/issues/187)) ([8fa5b3a](https://github.com/kinopshq/core/commit/8fa5b3ae8e0dd5f7f0ffe5b6834fbe696afdf2d8))
+
+
+### Dependencies
+
+* **argocd:** update helm release argo-cd to v10.20.6 ([#181](https://github.com/kinopshq/core/issues/181)) ([82002db](https://github.com/kinopshq/core/commit/82002db2d6c2076da0f5ecf51a07a877d127a72b))
+* **argocd:** update helm release argo-cd to v10.20.9 ([#184](https://github.com/kinopshq/core/issues/184)) ([4b967bb](https://github.com/kinopshq/core/commit/4b967bb934d13e8db63d5bca517d6bec20a8b44b))
+* **infisical:** update helm release valkey to v1.1.1 ([#185](https://github.com/kinopshq/core/issues/185)) ([0a9f948](https://github.com/kinopshq/core/commit/0a9f9483f1c3126cd243d5d5ccf5025194610646))
+* **monitoring:** update helm release kube-prometheus-stack to v94.7.1 ([#186](https://github.com/kinopshq/core/issues/186)) ([7ec80bf](https://github.com/kinopshq/core/commit/7ec80bfb521ea4bab976910a1c3e83f913e12ecd))
+* **monitoring:** update monitoring (platform) ([#179](https://github.com/kinopshq/core/issues/179)) ([e3439db](https://github.com/kinopshq/core/commit/e3439db146ff22bc01088fbb2059469bf0852c4c))
+* **seaweedfs:** update helm release seaweedfs to v4.57.0 ([#182](https://github.com/kinopshq/core/issues/182)) ([8e3da4f](https://github.com/kinopshq/core/commit/8e3da4f896c67d249f5796ed29ac87d83443a614))
+
 ## [0.5.8](https://github.com/kinopshq/core/compare/v0.5.7...v0.5.8) (2026-12-07)
 
 

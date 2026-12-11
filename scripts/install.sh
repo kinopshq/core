@@ -31,6 +31,12 @@ warn()    { printf '  %sWARN%s %s\n' "$COLOR_WARN" "$COLOR_RESET" "$*"; }
 ko()      { printf '  %sKO%s   %s\n' "$COLOR_ERROR" "$COLOR_RESET" "$*"; }
 info()    { printf '  %s%s%s\n' "$COLOR_DIM" "$*" "$COLOR_RESET"; }
 die()     { printf '%s[kinops] ERROR:%s %s\n' "$COLOR_FATAL" "$COLOR_STDERR_RESET" "$*" >&2; exit 1; }
+if [[ "${KSTACK_REF:-}" == v* ]]; then
+  printf '%skinops%s %s· Community %s%s\n' "$COLOR_TITLE" "$COLOR_RESET" "$COLOR_DIM" "$KSTACK_REF" "$COLOR_RESET"
+else
+  printf '%skinops%s %s· Community%s\n' "$COLOR_TITLE" "$COLOR_RESET" "$COLOR_DIM" "$COLOR_RESET"
+fi
+export KSTACK_HEADER_SHOWN=1
 # ---------------------------------------------------------------- kubectl context
 # KSTACK_CONTEXT (alias KINOPS_CONTEXT): the kubectl context to target, asked by select_kube_context.
 # Every kubectl / helm call goes through these wrappers (--context / --kube-context): the kubeconfig is never changed.
@@ -251,16 +257,15 @@ is_public_repo() {
 }
 
 # ---------------------------------------------------------------- prerequisites
-section "Prerequisites"
+# Silent on success: install.sh prints the single "Pre-flight checks" block (tools, cluster, DNS, TLS...).
 for tool in kubectl helm git; do
   type -P "$tool" >/dev/null \
     || die "$tool is required (https://helm.sh/docs/intro/install, https://kubernetes.io/docs/tasks/tools)"
-  ok "$tool found"
 done
 if ! command -v yq >/dev/null; then
   mkdir -p "$DIR/.bin"
   export PATH="$DIR/.bin:$PATH"
-  if ! [ -x "$DIR/.bin/yq" ]; then
+  if ! command -v yq >/dev/null; then
     os=$(uname -s | tr '[:upper:]' '[:lower:]')
     arch=$(uname -m)
     case $arch in
@@ -270,10 +275,8 @@ if ! command -v yq >/dev/null; then
     info "fetching yq ($os/$arch)"
     curl -fsSL "https://github.com/mikefarah/yq/releases/latest/download/yq_${os}_${arch}" -o "$DIR/.bin/yq"
     chmod +x "$DIR/.bin/yq"
+    ok "yq ready"
   fi
-  ok "yq ready"
-else
-  ok "yq found"
 fi
 
 # Where it goes, before touching anything: pick the kubectl context (Enter = confirm; KINOPS_YES=1 or KSTACK_YES=1:
@@ -290,7 +293,6 @@ if ! kubectl version --request-timeout=10s >/dev/null 2>&1; then
   die "no reachable cluster in kubectl context $(active_context).
   No Kubernetes? k3s in one minute: curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC=\"--disable traefik\" sh -"
 fi
-ok "cluster reachable"
 
 SRC="$DIR/repo"
 if [ "${1:-}" = uninstall ]; then

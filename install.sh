@@ -339,11 +339,14 @@ step() {
 }
 version() {
   local v
-  v=$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null) \
-    || v=$(sed -n 's/^## \[\{0,1\}\([0-9][0-9.]*\).*/v\1/p' "$ROOT/CHANGELOG.md" 2>/dev/null | head -1) || true
+  v=$(sed -n 's/^## \[\{0,1\}\([0-9][0-9.]*\).*/v\1/p' "$ROOT/CHANGELOG.md" 2>/dev/null | head -1) || v=""
+  [ -n "$v" ] || v=$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null || true)
   printf '%s' "$v"
 }
 header() {
+  if [ "${KSTACK_HEADER_SHOWN:-}" = 1 ]; then
+    return 0
+  fi
   local v
   v=$(version)
   printf '%skinops%s %s· Community%s%s\n' "$COLOR_TITLE" "$COLOR_RESET" "$COLOR_DIM" "${v:+ ${v}}" "$COLOR_RESET"
@@ -504,10 +507,11 @@ doctor() {
   fi
 
   # Cluster
-  local ctx
+  local ctx kver
   ctx=$(active_context)
   if kubectl version --request-timeout=10s >/dev/null 2>&1; then
-    ok "cluster reachable (context: ${ctx:-?}, $(kubectl version -o json 2>/dev/null | yq -r '.serverVersion.gitVersion'))"
+    kver=$(kubectl version -o json 2>/dev/null | yq -r '.serverVersion.gitVersion // ""' 2>/dev/null || true)
+    ok "cluster reachable (context: ${ctx:-?}${kver:+, $kver})"
   else
     ko "cluster unreachable (context: ${ctx:-none})"
     fail=1
@@ -830,13 +834,12 @@ install() {
   local comps app_count
   comps=$(enabled_components)
   app_count=$(( $(printf '%s\n' "$comps" | grep -c .) + 1 ))   # + app-of-apps
-  info "Pack $PACK -> ArgoCD will deploy: $(tr '\n' ' ' <<<"$comps")"
-  busy Checks "cluster, Git repo..."
   doctor || die "checks failed: fix the problems above (details: ./install.sh doctor)"
+  section "Bootstrap"
+  info "Pack $PACK -> ArgoCD will deploy: $(tr '\n' ' ' <<<"$comps")"
   label_namespaces
   bootstrap_secrets "$comps"
   internal_dns
-  step Checks "cluster OK, Git repo reachable"
 
   if component_enabled cilium "$comps"; then
     busy Cilium "installing (CNI, before everything else)..."

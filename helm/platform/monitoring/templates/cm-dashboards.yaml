@@ -1,0 +1,19 @@
+{{- $kps := index .Values "kube-prometheus-stack" | default dict }}
+{{- if ne (dig "grafana" "enabled" true $kps) false }}
+{{- range $path, $_ := .Files.Glob "dashboards/*/*.json" }}
+{{- $folder := $path | dir | base }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "dashboard-%s-%s" ($folder | lower | replace "_" "-" | replace "." "-") ($path | base | trimSuffix ".json" | lower | replace "_" "-" | replace "." "-") | trunc 63 | trimSuffix "-" }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: {{ $folder | title | quote }}
+data:
+  {{ $path | base | replace "-" "_" }}: |
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+{{- end }}

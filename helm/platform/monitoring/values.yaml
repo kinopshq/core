@@ -254,7 +254,9 @@ victoria-logs-single:
 # Collector (DaemonSet): ships the logs of every pod to VictoriaLogs
 victoria-logs-collector:
   enabled: true
-  # DaemonSet: one per node
+  # DaemonSet: one per node (including control-plane and tainted nodes so system pods and Cilium Hubble flows are collected everywhere)
+  tolerations:
+    - operator: Exists
   resources:
     requests: {cpu: 20m, memory: 48Mi}
     limits: {memory: 256Mi}

@@ -64,11 +64,10 @@ if [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then
   TTY=1
 fi
 
-# QUIET=1 (install): details only with KSTACK_VERBOSE=1; warnings and errors are always shown.
 # BUSY_LINE=1: a "busy" line is on screen without its newline; the next message replaces it.
 # BUSY_PID: the background timer redrawing the busy line; STEP_START: when the current step began ($SECONDS).
-QUIET="" BUSY_LINE="" BUSY_PID="" STEP_START=""
-verbose() { [ -z "$QUIET" ] || [ -n "${KSTACK_VERBOSE:-}" ]; }
+BUSY_LINE="" BUSY_PID="" STEP_START=""
+verbose() { [ -n "${KSTACK_VERBOSE:-}" ]; }
 # duration SECONDS: "42 s" or "2 min 05 s"
 duration() {
   if [ "$1" -lt 60 ]; then
@@ -88,38 +87,25 @@ clear_busy_line() {
     BUSY_LINE=""
   fi
 }
-log() {
-  verbose || return 0
+section() {
   clear_busy_line
-  printf '%s[kinops]%s %s\n' "$COLOR_TITLE" "$COLOR_RESET" "$*"
+  printf '\n%s==> %s%s\n' "$COLOR_TITLE" "$*" "$COLOR_RESET"
 }
 ok() {
-  verbose || return 0
   clear_busy_line
   printf '  %sOK%s   %s\n' "$COLOR_OK" "$COLOR_RESET" "$*"
 }
-WARNS=()
-# warn: shown at once outside install; during install collected and shown in a "Warnings" section
 warn() {
-  if [ -n "$QUIET" ]; then
-    WARNS+=("$*")
-    return 0
-  fi
   clear_busy_line
   printf '  %sWARN%s %s\n' "$COLOR_WARN" "$COLOR_RESET" "$*"
-}
-flush_warns() {
-  [ ${#WARNS[@]} -gt 0 ] || return 0
-  local w
-  rule Warnings
-  for w in "${WARNS[@]}"; do
-    printf ' %s⚠%s %s\n' "$COLOR_WARN" "$COLOR_RESET" "$w"
-  done
-  WARNS=()
 }
 ko() {
   clear_busy_line
   printf '  %sKO%s   %s\n' "$COLOR_ERROR" "$COLOR_RESET" "$*"
+}
+info() {
+  clear_busy_line
+  printf '  %s%s%s\n' "$COLOR_DIM" "$*" "$COLOR_RESET"
 }
 die() {
   clear_busy_line
@@ -182,7 +168,7 @@ ctx_abort() {
 # (arrows or j/k, Enter = confirm, q / Esc / Ctrl+C = abort), current context pre-selected.
 select_kube_context() {
   local action=${1:-install} ctx="${KSTACK_CONTEXT:-${KINOPS_CONTEXT:-}}" current line c i n sel=-1
-  local key k1 k2 cols=80 size title name screen on="" dim="" off="" t_on="" t_off=""
+  local key k1 k2 cols=80 size title name screen on="" dim="" off=""
   local ctxs=() list=none
   local kbin
   kbin=$(type -P kubectl) || die "kubectl not found in PATH"
@@ -198,6 +184,11 @@ select_kube_context() {
       if [ "$c" = "$ctx" ]; then
         KSTACK_CONTEXT=$ctx
         export KSTACK_CONTEXT
+        if [ "${KSTACK_CONTEXT_SELECTED:-}" != 1 ]; then
+          section "Target cluster"
+          ok "kubectl context: $KSTACK_CONTEXT"
+          export KSTACK_CONTEXT_SELECTED=1
+        fi
         return 0
       fi
     done
@@ -220,9 +211,6 @@ select_kube_context() {
     fi
     i=$((i + 1))
   done
-  if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
-    t_on=$'\033[1;36m' t_off=$'\033[0m'
-  fi
   # No one to ask: the current context
   if [ -n "${KSTACK_YES:-}" ] || [ -n "${KINOPS_YES:-}" ] || [ "${TERM:-dumb}" = dumb ] \
      || ! { : </dev/tty; } 2>/dev/null || ! CTX_STTY=$(stty -g </dev/tty 2>/dev/null) || [ -z "$CTX_STTY" ]; then
@@ -232,7 +220,11 @@ select_kube_context() {
     fi
     KSTACK_CONTEXT=$current
     export KSTACK_CONTEXT
-    printf '%s[kinops]%s kubectl context: %s\n' "$t_on" "$t_off" "$KSTACK_CONTEXT"
+    if [ "${KSTACK_CONTEXT_SELECTED:-}" != 1 ]; then
+      section "Target cluster"
+      ok "kubectl context: $KSTACK_CONTEXT"
+      export KSTACK_CONTEXT_SELECTED=1
+    fi
     return 0
   fi
   if [ "$sel" -lt 0 ]; then
@@ -310,21 +302,27 @@ select_kube_context() {
   ctx_restore
   KSTACK_CONTEXT=${ctxs[$sel]}
   export KSTACK_CONTEXT
-  printf '%s[kinops]%s kubectl context: %s\n' "$t_on" "$t_off" "$KSTACK_CONTEXT"
+  if [ "${KSTACK_CONTEXT_SELECTED:-}" != 1 ]; then
+    section "Target cluster"
+    ok "kubectl context: $KSTACK_CONTEXT"
+    export KSTACK_CONTEXT_SELECTED=1
+  fi
 }
+
 # busy NAME TEXT: shown while a step runs, with a live timer (terminal only)
 # step NAME TEXT: the step's final line, with its duration when busy started it
 busy() {
   STEP_START=$SECONDS
   [ -n "$TTY" ] || return 0
   clear_busy_line
-  local start=$SECONDS
-  printf ' %s◌%s %-12s %s' "$COLOR_DIM" "$COLOR_RESET" "$1" "$2"
+  local start=$SECONDS name=$1 text=${2:-} label
+  label="${name}${text:+: $text}"
+  printf '  %s...%s  %s' "$COLOR_DIM" "$COLOR_RESET" "$label"
   BUSY_LINE=1
   (
     # stops by itself if the installer is gone (Ctrl+C, error)
     while sleep 1 && kill -0 "$$" 2>/dev/null; do
-      printf '\r\033[K %s◌%s %-12s %s %s%s%s' "$COLOR_DIM" "$COLOR_RESET" "$1" "$2" \
+      printf '\r\033[K  %s...%s  %s %s%s%s' "$COLOR_DIM" "$COLOR_RESET" "$label" \
         "$COLOR_DIM" "$(duration $(( SECONDS - start )))" "$COLOR_RESET"
     done
   ) &
@@ -332,53 +330,26 @@ busy() {
 }
 step() {
   clear_busy_line
-  local took=""
+  local took="" name=$1 text=${2:-}
   if [ -n "$STEP_START" ]; then
     took=" ${COLOR_DIM}($(duration $(( SECONDS - STEP_START ))))${COLOR_RESET}"
     STEP_START=""
   fi
-  printf ' %s✓%s %-12s %s%s\n' "$COLOR_OK" "$COLOR_RESET" "$1" "$2" "$took"
-}
-# rule TITLE: a section title, "─── TITLE ─────" (50 columns)
-rule() {
-  local dashes
-  printf -v dashes '%*s' $(( 50 - ${#1} )) ''
-  printf '\n %s─── %s %s%s\n' "$COLOR_DIM" "$1" "${dashes// /─}" "$COLOR_RESET"
+  printf '  %sOK%s   %s%s\n' "$COLOR_OK" "$COLOR_RESET" "${name}${text:+: $text}" "$took"
 }
 version() {
   local v
-  v=$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null) \
-    || v=$(sed -n 's/^## \[\{0,1\}\([0-9][0-9.]*\).*/v\1/p' "$ROOT/CHANGELOG.md" 2>/dev/null | head -1) || true
+  v=$(sed -n 's/^## \[\{0,1\}\([0-9][0-9.]*\).*/v\1/p' "$ROOT/CHANGELOG.md" 2>/dev/null | head -1) || v=""
+  [ -n "$v" ] || v=$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null || true)
   printf '%s' "$v"
 }
 header() {
-  local v i pre='' art grad
-  v=$(version)
-  # shellcheck disable=SC1003 # trailing backslashes are part of the ASCII art
-  art=(
-    '    __ __ _____   ______  ____  _____'
-    '   / //_//  _/ | / / __ \/ __ \/ ___/'
-    '  / ,<   / //  |/ / / / / /_/ /\__ \'
-    ' / /| |_/ // /|  / /_/ / ____/___/ /'
-    '/_/ |_/___/_/ |_/\____/_/    /____/'
-  )
-  # Gradient of the 3 pack colors (Enterprise indigo, AI Platform blue, Community teal), 256 colors unless truecolor
-  grad=('' '' '' '' '')
-  if [ -n "$COLOR_RESET" ]; then
-    case "${COLORTERM:-}" in
-      truecolor | 24bit) pre='38;2;' grad=('165;180;252' '134;187;247' '103;194;242' '91;202;220' '79;209;197') ;;
-      *) pre='38;5;' grad=(147 111 75 74 80) ;;
-    esac
+  if [ "${KSTACK_HEADER_SHOWN:-}" = 1 ]; then
+    return 0
   fi
-  printf '\n'
-  for i in 0 1 2 3 4; do
-    if [ -n "${grad[$i]}" ]; then
-      printf '\033[1;%s%sm%s%s\n' "$pre" "${grad[$i]}" "${art[$i]}" "$COLOR_RESET"
-    else
-      printf '%s\n' "${art[$i]}"
-    fi
-  done
-  printf '        %s%s%s\n\n' "$COLOR_DIM" "$(printf '%s' "$PACK" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')${v:+ · ${v}}" "$COLOR_RESET"
+  local v
+  v=$(version)
+  printf '%skinops%s %s· Community%s%s\n' "$COLOR_TITLE" "$COLOR_RESET" "$COLOR_DIM" "${v:+ ${v}}" "$COLOR_RESET"
 }
 # How to run this installer from the user's shell (try.sh / scripts/install.sh set KSTACK_PWD)
 self_cmd() {
@@ -521,7 +492,7 @@ gateway_crds_check() {
 doctor() {
   local fail=0 tool comps
   comps=$(enabled_components)
-  log "Checking prerequisites"
+  section "Pre-flight checks"
   for tool in kubectl helm git yq; do
     if type -P "$tool" >/dev/null 2>&1; then
       ok "$tool found"
@@ -536,10 +507,11 @@ doctor() {
   fi
 
   # Cluster
-  local ctx
+  local ctx kver
   ctx=$(active_context)
   if kubectl version --request-timeout=10s >/dev/null 2>&1; then
-    ok "cluster reachable (context: ${ctx:-?}, $(kubectl version -o json 2>/dev/null | yq -r '.serverVersion.gitVersion'))"
+    kver=$(kubectl version -o json 2>/dev/null | yq -r '.serverVersion.gitVersion // ""' 2>/dev/null || true)
+    ok "cluster reachable (context: ${ctx:-?}${kver:+, $kver})"
   else
     ko "cluster unreachable (context: ${ctx:-none})"
     fail=1
@@ -670,9 +642,9 @@ doctor() {
     ok "platform UIs allowed from: $allowed"
   fi
   if [ "$fail" -eq 0 ]; then
-    log "doctor: OK"
+    ok "doctor: OK"
   else
-    log "doctor: some prerequisites are missing"
+    ko "doctor: some prerequisites are missing"
   fi
   return "$fail"
 }
@@ -810,13 +782,13 @@ ensure_secret() {
 bootstrap_secrets() {
   local comps=$1 issuer
   issuer=$(cfg .global.tls.issuer)
-  log "Bootstrap secrets"
   if [ "$issuer" = letsencrypt-dns01 ] && [ -n "${DNS01_API_TOKEN:-}" ]; then
     ensure_secret cert-manager "$(cfg .global.tls.dns01.secretName)" "$(cfg .global.tls.dns01.secretKey)=$DNS01_API_TOKEN"
   fi
   if component_enabled external-dns "$comps" && [ -n "${EXTERNAL_DNS_API_TOKEN:-}" ]; then
     ensure_secret external-dns external-dns-api-token "api-token=$EXTERNAL_DNS_API_TOKEN"
   fi
+  ok "bootstrap secrets ready"
   return 0
 }
 
@@ -825,7 +797,7 @@ bootstrap_secrets() {
 # CoreDNS then answers with the Traefik service. On by default for sslip.io / nip.io domains,
 # KSTACK_INTERNAL_DNS=1|0 to force. Idempotent. CoreDNS belongs to the distribution: bootstrap step, not ArgoCD.
 internal_dns() {
-  local d want corefile domain_regex rule
+  local d want corefile domain_regex rewrite_rule
   d=$(cfg .global.domain)
   want=${KSTACK_INTERNAL_DNS:-}
   if [ -z "$want" ]; then
@@ -846,8 +818,8 @@ internal_dns() {
   fi
   # Add a rewrite rule just before the `kubernetes` plugin block of the Corefile
   domain_regex=${d//./\\.}
-  rule="    rewrite name regex (.*)\\.$domain_regex traefik.traefik.svc.cluster.local answer auto # platform internal-dns"
-  corefile=$(awk -v r="$rule" '!done && /^[[:space:]]*kubernetes[[:space:]]/ {print r; done=1} {print}' <<<"$corefile")
+  rewrite_rule="    rewrite name regex (.*)\\.$domain_regex traefik.traefik.svc.cluster.local answer auto # platform internal-dns"
+  corefile=$(awk -v r="$rewrite_rule" '!done && /^[[:space:]]*kubernetes[[:space:]]/ {print r; done=1} {print}' <<<"$corefile")
   if ! grep -q "platform internal-dns" <<<"$corefile"; then
     warn "CoreDNS: no kubernetes block, rewrite not added"
     return 0
@@ -862,13 +834,12 @@ install() {
   local comps app_count
   comps=$(enabled_components)
   app_count=$(( $(printf '%s\n' "$comps" | grep -c .) + 1 ))   # + app-of-apps
-  log "Pack $PACK -> ArgoCD will deploy: $(tr '\n' ' ' <<<"$comps")"
-  busy Checks "cluster, Git repo..."
   doctor || die "checks failed: fix the problems above (details: ./install.sh doctor)"
+  section "Bootstrap"
+  info "Pack $PACK -> ArgoCD will deploy: $(tr '\n' ' ' <<<"$comps")"
   label_namespaces
   bootstrap_secrets "$comps"
   internal_dns
-  step Checks "cluster OK, Git repo reachable"
 
   if component_enabled cilium "$comps"; then
     busy Cilium "installing (CNI, before everything else)..."
@@ -885,7 +856,7 @@ install() {
   ensure_ns argocd
   helm_bootstrap argocd argocd --set argo-cd.server.httproute.enabled=false
   step ArgoCD installed
-  log "  UI now (no ingress needed): kubectl -n argocd port-forward svc/argocd-server 8080:443  ->  https://localhost:8080"
+  info "UI now (no ingress needed): kubectl -n argocd port-forward svc/argocd-server 8080:443  ->  https://localhost:8080"
 
   if [ -n "${GIT_TOKEN:-}" ]; then
     kubectl -n argocd apply -f - >/dev/null <<YAML
@@ -916,16 +887,11 @@ YAML
   step GitOps "syncing from ${r} ($(rev))"
   access_hint
 
-  flush_warns
-  rule Deploy
-  local header
-  printf -v header ' %s apps%s' "$app_count" "${COLOR_DIM} (Ctrl+C is safe: ArgoCD keeps going)${COLOR_RESET}"
-  if [ -z "$TTY" ]; then
-    printf '%s\n' "$header"   # terminal: wait_apps draws it, with the elapsed time
-  fi
+  section "Deploying applications ($app_count apps)"
+  [ -n "$TTY" ] || info "Ctrl+C is safe: ArgoCD keeps syncing"
   trap 'clear_busy_line; printf "\n\n Stopped waiting: ArgoCD keeps deploying (kubectl -n argocd get applications)\n"; summary; exit 0' INT
   local rc=0
-  wait_apps "$comps" "$resync" "$header" || rc=1
+  wait_apps "$comps" "$resync" "" || rc=1
   trap - INT
   summary
   return $rc
@@ -964,6 +930,8 @@ wait_apps() {
   # default, ARGOCD_TIMEOUT=<seconds> to cap it). Ctrl+C is safe: ArgoCD keeps deploying.
   # Terminal: one line per app, redrawn in place when a status changes. CI/pipe: one line per change.
   local comps=$1 resync=${2:-} header=${3:-} timeout=${ARGOCD_TIMEOUT%s} app_names app app_count=0 name_width=8 start=$SECONDS
+  local header_lines=0
+  [ -n "$header" ] && header_lines=1
   app_names="app-of-apps $comps"
   local hidden=""
   if [ "${4:-}" = only ]; then   # first-app: one line, its app; the others (traefik) are waited for, not shown
@@ -1018,7 +986,10 @@ wait_apps() {
     elapsed=$(( SECONDS - start ))
     screen=""
     if [ -n "$TTY" ]; then
-      printf -v screen '%s %s(%s)%s\033[K\n' "$header" "$COLOR_DIM" "$(duration "$elapsed")" "$COLOR_RESET"
+      printf -v screen '%s%s%s\033[K\n' "$COLOR_DIM" "$(duration "$elapsed")" "$COLOR_RESET"
+      if [ -n "$header" ]; then
+        screen="$header"$'\033[K\n'"$screen"
+      fi
     fi
     not_ready=0
     index=0
@@ -1031,12 +1002,12 @@ wait_apps() {
         status=${status%%$'\n'*}                # keep the rest of that line: "<sync>/<health>"
       fi
       case "$status" in
-        Synced/Healthy) icon="${COLOR_OK}✓${COLOR_RESET}" status=ready ;;
-        */Degraded)     icon="${COLOR_WARN}⚠${COLOR_RESET}" status=degraded; not_ready=$((not_ready + 1)) ;;
-        ""|/|*/)        icon="${COLOR_DIM}◌${COLOR_RESET}" status=pending; not_ready=$((not_ready + 1)) ;;
-        */Healthy)      icon="${COLOR_DIM}◌${COLOR_RESET}" status=syncing; not_ready=$((not_ready + 1)) ;;
-        */Missing)      icon="${COLOR_DIM}◌${COLOR_RESET}" status=deploying; not_ready=$((not_ready + 1)) ;;
-        *)              icon="${COLOR_DIM}◌${COLOR_RESET}" status=$(tr '[:upper:]' '[:lower:]' <<<"${status#*/}")
+        Synced/Healthy) icon="${COLOR_OK}OK${COLOR_RESET}  " status=ready ;;
+        */Degraded)     icon="${COLOR_WARN}WARN${COLOR_RESET}" status=degraded; not_ready=$((not_ready + 1)) ;;
+        ""|/|*/)        icon="${COLOR_DIM}...${COLOR_RESET} " status=pending; not_ready=$((not_ready + 1)) ;;
+        */Healthy)      icon="${COLOR_DIM}...${COLOR_RESET} " status=syncing; not_ready=$((not_ready + 1)) ;;
+        */Missing)      icon="${COLOR_DIM}...${COLOR_RESET} " status=deploying; not_ready=$((not_ready + 1)) ;;
+        *)              icon="${COLOR_DIM}...${COLOR_RESET} " status=$(tr '[:upper:]' '[:lower:]' <<<"${status#*/}")
                         not_ready=$((not_ready + 1)) ;;
       esac
       if [ -n "$hidden" ]; then   # first-app: its app starts while Traefik adds its HTTPS listener
@@ -1047,7 +1018,7 @@ wait_apps() {
           continue
         fi
         if [ "$status" = degraded ] || { [ "$status" = ready ] && [ "$hidden_pending" -eq 1 ]; }; then
-          icon="${COLOR_DIM}◌${COLOR_RESET}" status=starting
+          icon="${COLOR_DIM}...${COLOR_RESET} " status=starting
         fi
       fi
       if [ "$app" = traefik ]; then
@@ -1068,7 +1039,7 @@ wait_apps() {
           fi
         fi
         if [ -n "$lb_hint" ]; then
-          icon="${COLOR_WARN}⚠${COLOR_RESET}" status=$lb_hint
+          icon="${COLOR_WARN}WARN${COLOR_RESET}" status=$lb_hint
         fi
       fi
       if [ -n "$TTY" ]; then
@@ -1091,7 +1062,7 @@ wait_apps() {
       fi
       printf '%s' "$screen"
       prev_screen=$screen
-      drawn_lines=$(( app_count + 1 ))
+      drawn_lines=$(( app_count + 1 + header_lines ))
     fi
     if [ "$not_ready" -eq 0 ] && { [ -z "$resync" ] || [ "$clean" -ge 5 ]; }; then
       break
@@ -1107,7 +1078,7 @@ wait_apps() {
     fi
   done
   if [ "$rc" -eq 0 ]; then
-    printf ' %s✓%s All apps ready (%s min %s s)\n' "$COLOR_OK" "$COLOR_RESET" $(( elapsed / 60 )) $(( elapsed % 60 ))
+    ok "All apps ready ($(duration "$elapsed"))"
     return 0
   fi
   warn "still not ready after ${timeout}s (ArgoCD keeps deploying: kubectl -n argocd get applications)"
@@ -1133,14 +1104,16 @@ access_box() {
   local comps=$1 d=$2 count=0
   # print_login TITLE HOST USER PASSWORD_CMD
   print_login() {
-    printf ' %-10s %s\n' "$1" "https://$2.$d"
-    printf ' %-10s %-9s %s\n' "" "user" "$3" "" "password" "$4"
+    [ "$count" -gt 0 ] && printf '\n'
+    printf '  %-10s %s\n' "$1" "https://$2.$d"
+    printf '  %-10s %-9s %s\n' "" "user" "$3" "" "password" "$4"
     count=$((count + 1))
   }
   # print_forward TITLE URL COMMAND NOTE (not on the Gateway: kubectl port-forward only)
   print_forward() {
-    printf ' %-10s %s\n' "$1" "$2"
-    printf ' %-10s %-9s %s\n' "" "run" "$3" "" "note" "$4"
+    [ "$count" -gt 0 ] && printf '\n'
+    printf '  %-10s %s\n' "$1" "$2"
+    printf '  %-10s %-9s %s\n' "" "run" "$3" "" "note" "$4"
     count=$((count + 1))
   }
   # Only show logins that already work (their secret exists)
@@ -1159,7 +1132,7 @@ access_box() {
       "port-forward only (no OIDC)"
   fi
   if [ "$count" -eq 0 ]; then
-    echo " No login ready yet: kubectl -n argocd get applications"
+    printf '  %s\n' "No login ready yet: kubectl -n argocd get applications"
   fi
   return 0
 }
@@ -1210,9 +1183,9 @@ access_hint() {
   local tunnel
   tunnel=$(local_tunnel_cmd) || return 0
   clear_busy_line
-  rule "Before you start"
-  printf ' %sIn another terminal, keep this running (gives Traefik its IP):%s\n    %s%s%s\n' \
-    "$COLOR_TITLE" "$COLOR_RESET" "$COLOR_BOLD" "$tunnel" "$COLOR_RESET"
+  section "Before you start"
+  info "In another terminal, keep this running (gives Traefik its IP):"
+  printf '    %s%s%s\n' "$COLOR_BOLD" "$tunnel" "$COLOR_RESET"
   # The browser then reaches Traefik from the node's Docker network, not from your public IP
   local node_ip docker_net
   node_ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null) || true
@@ -1221,17 +1194,231 @@ access_hint() {
     return 0
   fi
   if [ -n "${KSTACK_DEMO:-}" ]; then   # the demo allows it, unless KSTACK_ALLOWED_IPS replaced the list
-    printf ' %sPlatform UIs answer 403 to that tunnel: run the demo again with%s\n    %sKSTACK_ALLOWED_IPS=%s%s\n' \
-      "$COLOR_TITLE" "$COLOR_RESET" "$COLOR_BOLD" "$docker_net" "$COLOR_RESET"
+    warn "Platform UIs answer 403 to that tunnel: run the demo again with KSTACK_ALLOWED_IPS=$docker_net"
   else
-    printf ' %sPlatform UIs answer 403 to that tunnel: add it to global.platformAccess.allowedIPs (%s)%s\n    %s%s%s\n' \
-      "$COLOR_TITLE" "$CONFIG" "$COLOR_RESET" "$COLOR_BOLD" "$docker_net" "$COLOR_RESET"
+    warn "Platform UIs answer 403 to that tunnel: add $docker_net to global.platformAccess.allowedIPs ($CONFIG)"
   fi
+}
+
+# ---------------------------------------------------------------- /etc/hosts management
+# Portable DNS resolution. If KSTACK_HOSTS_FILE is a non-default override, check that file first (QA determinism).
+resolve_host_ip() {
+  local host=$1 hf="${KSTACK_HOSTS_FILE:-/etc/hosts}" ip=""
+  if [ -n "${KSTACK_HOSTS_FILE:-}" ] && [ "$hf" != "/etc/hosts" ] && [ -r "$hf" ]; then
+    ip=$(awk -v h="$host" '
+      /^[[:space:]]*#/ {next}
+      {
+        for (i=2; i<=NF; i++) {
+          if ($i ~ /^#/) break
+          if ($i == h) { print $1; exit }
+        }
+      }' "$hf" 2>/dev/null || true)
+    if [ -n "$ip" ]; then
+      printf '%s' "$ip"
+      return 0
+    fi
+  fi
+  if type -P getent >/dev/null 2>&1; then
+    ip=$(getent hosts "$host" 2>/dev/null | awk '{print $1; exit}')
+  elif type -P dscacheutil >/dev/null 2>&1; then
+    ip=$(dscacheutil -q host -a name "$host" 2>/dev/null | awk '/^ip_address: /{print $2; exit}')
+  elif type -P dig >/dev/null 2>&1; then
+    ip=$(dig +short "$host" 2>/dev/null | awk '/^[0-9a-fA-F.:]+$/{print $1; exit}')
+  fi
+  printf '%s' "$ip"
+}
+
+hosts_validate_ip() {
+  local ip=$1 o1 o2 o3 o4
+  local re_ipv4='^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+  local re_ipv6='^[0-9A-Fa-f:]+$'
+  if [[ "$ip" =~ $re_ipv4 ]]; then
+    IFS=. read -r o1 o2 o3 o4 <<<"$ip"
+    [ "$o1" -le 255 ] && [ "$o2" -le 255 ] && [ "$o3" -le 255 ] && [ "$o4" -le 255 ]
+    return $?
+  fi
+  [[ "$ip" =~ $re_ipv6 ]] && [[ "$ip" == *:* ]]
+}
+
+hosts_validate_host() {
+  local h=$1 re='^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'
+  [ -n "$h" ] && [[ "$h" =~ $re ]] && [[ "$h" != *..* ]]
+}
+
+hosts_safe_id() {
+  local v
+  v=$(printf '%s' "$1" | tr -cd 'A-Za-z0-9._:-')
+  [ -n "$v" ] || v=default
+  printf '%s' "$v"
+}
+
+# write_hosts_tmp FILE TMP: write TMP to FILE (directly, or through sudo). Returns non-zero if it cannot.
+write_hosts_tmp() {
+  local file=$1 tmp=$2
+  if [ -w "$file" ] || { [ ! -e "$file" ] && [ -w "$(dirname "$file")" ]; }; then
+    cat "$tmp" >"$file" || return $?
+    return 0
+  fi
+  if type -P sudo >/dev/null 2>&1; then
+    if [ -n "${KSTACK_YES:-}" ] || ! can_prompt; then
+      # shellcheck disable=SC2024 # redirect reads tmp as current user; sudo writes
+      sudo -n tee "$file" >/dev/null <"$tmp" || return $?
+      return 0
+    fi
+    # shellcheck disable=SC2024 # redirect reads tmp as current user; sudo writes
+    sudo -v </dev/tty && sudo -n tee "$file" >/dev/null <"$tmp" || return $?
+    return 0
+  fi
+  return 1
+}
+
+# write_hosts_file FILE TAG LINE: replace exact TAG line or append LINE. Preserves permissions/ownership.
+write_hosts_file() {
+  local file=$1 tag=$2 line=$3 tmp rc=0
+  tmp=$(mktemp "${TMPDIR:-/tmp}/kinops-hosts.XXXXXX") || return 1
+  if [ -f "$file" ]; then
+    [ -r "$file" ] || { rm -f "$tmp"; return 1; }
+    awk -v tag="$tag" '
+      {
+        end=$0
+        sub(/[[:space:]]+$/, "", end)
+        n=length(end)
+        if (n >= length(tag) && substr(end, n - length(tag) + 1) == tag) next
+        print
+      }' "$file" >"$tmp" || { rm -f "$tmp"; return 1; }
+  fi
+  printf '%s\n' "$line" >>"$tmp"
+  write_hosts_tmp "$file" "$tmp" || rc=1
+  rm -f "$tmp"
+  return "$rc"
+}
+
+# sync_etc_hosts HOSTS_SPACE_SEPARATED IP TAG LABEL
+sync_etc_hosts() {
+  local hosts=$1 ip=$2 tag=$3 label=${4:-entries}
+  local hosts_file="${KSTACK_HOSTS_FILE:-/etc/hosts}"
+  local host line answer all_hosts="" needs_update=0
+  case "$hosts" in
+    *$'\n'*|*$'\r'*) warn "skipping /etc/hosts update: hostname contains a newline"; return 0 ;;
+  esac
+  case "$tag" in
+    *$'\n'*|*$'\r'*) warn "skipping /etc/hosts update: invalid tag"; return 0 ;;
+  esac
+  if ! hosts_validate_ip "$ip"; then
+    warn "skipping /etc/hosts update: invalid IP '$ip'"
+    return 0
+  fi
+  for host in $hosts; do
+    if ! hosts_validate_host "$host"; then
+      warn "skipping /etc/hosts update: invalid hostname '$host'"
+      return 0
+    fi
+    all_hosts+=" $host"
+    if [ "$(resolve_host_ip "$host")" != "$ip" ]; then
+      needs_update=1
+    fi
+  done
+  [ "$needs_update" -eq 1 ] || return 0
+  line="$ip$all_hosts $tag"
+
+  section "Local DNS (/etc/hosts)"
+  info "Proposed $label:"
+  printf '    %s\n' "$line"
+
+  if [ "${KSTACK_NO_HOSTS:-}" = 1 ]; then
+    warn "KSTACK_NO_HOSTS=1: not updating $hosts_file"
+    info "Manual: echo '$line' | sudo tee -a $hosts_file"
+    return 0
+  fi
+
+  if [ -z "${KSTACK_YES:-}" ] && can_prompt; then
+    read -r -p "  ${COLOR_PROMPT}Add these entries to $hosts_file? (sudo password may be requested)${COLOR_STDERR_RESET} [Y/n]: " answer </dev/tty || true
+    case "${answer:-y}" in
+      n|N|no|NO) warn "Skipped /etc/hosts update"; info "Manual: echo '$line' | sudo tee -a $hosts_file"; return 0 ;;
+    esac
+  else
+    # non-interactive: only write if directly writable or passwordless sudo
+    if [ -w "$hosts_file" ] || { [ ! -e "$hosts_file" ] && [ -w "$(dirname "$hosts_file")" ]; }; then
+      :
+    elif type -P sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+      :
+    else
+      warn "Cannot update $hosts_file non-interactively (no write access / no passwordless sudo)"
+      info "Manual: echo '$line' | sudo tee -a $hosts_file"
+      return 0
+    fi
+  fi
+
+  if write_hosts_file "$hosts_file" "$tag" "$line"; then
+    ok "Updated $hosts_file ($label)"
+  else
+    warn "Could not update $hosts_file"
+    info "Manual: echo '$line' | sudo tee -a $hosts_file"
+  fi
+  return 0
+}
+
+# remove_etc_hosts: remove kinops-managed lines for the current context (platform + app tags).
+remove_etc_hosts() {
+  local hosts_file="${KSTACK_HOSTS_FILE:-/etc/hosts}"
+  local ctx tag prefix tmp answer
+  [ -f "$hosts_file" ] || return 0
+  ctx=$(hosts_safe_id "$(active_context)")
+  tag="# kinops:${ctx}"
+  prefix="# kinops:${ctx}:app:"
+
+  tmp=$(mktemp "${TMPDIR:-/tmp}/kinops-hosts.XXXXXX") || return 0
+  awk -v tag="$tag" -v prefix="$prefix" '
+    {
+      end=$0
+      sub(/[[:space:]]+$/, "", end)
+      n=length(end)
+      if (n >= length(tag) && substr(end, n - length(tag) + 1) == tag) next
+      line=$0
+      rest=line
+      drop=0
+      while ((p = index(rest, prefix)) > 0) {
+        before = length(line) - length(rest) + p - 1
+        if (before == 0 || substr(line, before, 1) ~ /[[:space:]]/) { drop=1; break }
+        rest = substr(rest, p + 1)
+      }
+      if (!drop) print
+    }' "$hosts_file" >"$tmp" || { rm -f "$tmp"; return 0; }
+
+  if cmp -s "$hosts_file" "$tmp"; then
+    rm -f "$tmp"
+    return 0
+  fi
+
+  if [ -w "$hosts_file" ] || { [ ! -e "$hosts_file" ] && [ -w "$(dirname "$hosts_file")" ]; }; then
+    :
+  elif type -P sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    :
+  elif [ -z "${KSTACK_YES:-}" ] && can_prompt && type -P sudo >/dev/null 2>&1; then
+    read -r -p "  ${COLOR_PROMPT}Remove kinops entries from $hosts_file? (sudo password may be requested)${COLOR_STDERR_RESET} [Y/n]: " answer </dev/tty || true
+    case "${answer:-y}" in
+      n|N|no|NO) warn "Skipped /etc/hosts cleanup"; info "Manual: remove lines containing '$tag' from $hosts_file"; rm -f "$tmp"; return 0 ;;
+    esac
+  else
+    warn "Cannot clean $hosts_file non-interactively (no write access / no passwordless sudo)"
+    info "Manual: remove lines containing '$tag' from $hosts_file"
+    rm -f "$tmp"
+    return 0
+  fi
+
+  if write_hosts_tmp "$hosts_file" "$tmp"; then
+    ok "Removed kinops entries from $hosts_file"
+  else
+    warn "Could not clean $hosts_file"
+    info "Manual: remove lines containing '$tag' from $hosts_file"
+  fi
+  rm -f "$tmp"
+  return 0
 }
 
 # At the end: the /etc/hosts line with the real Traefik IP, if the URLs do not resolve to it
 hosts_hint() {
-  local d ip entry hosts=""
+  local d ip entry hosts="" ctx tag
   d=$(cfg .global.domain)
   case "$d" in
     *.sslip.io|*.nip.io) ;;
@@ -1239,7 +1426,6 @@ hosts_hint() {
   esac
   ip=$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null) || true
   [ -n "$ip" ] || return 0
-  [ "$(getent hosts "argocd.$d" 2>/dev/null | awk '{print $1; exit}')" != "$ip" ] || return 0
   # entry = <component>:<hostname>; argocd is always deployed
   for entry in argocd infisical:infisical monitoring:grafana; do
     if [ "$entry" != argocd ] && ! component_enabled "${entry%%:*}" "$(enabled_components)"; then
@@ -1247,47 +1433,51 @@ hosts_hint() {
     fi
     hosts+=" ${entry#*:}.$d"
   done
-  rule "Open the URLs"
-  printf ' %sAdd them to /etc/hosts:%s\n    %secho "%s%s" | sudo tee -a /etc/hosts%s\n' \
-    "$COLOR_TITLE" "$COLOR_RESET" "$COLOR_BOLD" "$ip" "$hosts" "$COLOR_RESET"
+  ctx=$(hosts_safe_id "$(active_context)")
+  tag="# kinops:${ctx}"
+  sync_etc_hosts "${hosts# }" "$ip" "$tag" "platform hosts"
 }
 
-# app_hosts_hint HOST: the /etc/hosts line for the first app, if HOST does not resolve to Traefik (like hosts_hint)
+# app_hosts_hint HOST [APP_NAME]: /etc/hosts line for the first app
 app_hosts_hint() {
-  local ip
+  local host=$1 app_name=${2:-$1} ip ctx tag
   ip=$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null) || true
   [ -n "$ip" ] || return 0
-  [ "$(getent hosts "$1" 2>/dev/null | awk '{print $1; exit}')" != "$ip" ] || return 0
-  printf ' %s%-8s%s echo "%s %s" | sudo tee -a /etc/hosts\n' "$COLOR_BOLD" Hosts "$COLOR_RESET" "$ip" "$1"
+  ctx=$(hosts_safe_id "$(active_context)")
+  tag="# kinops:${ctx}:app:$(hosts_safe_id "$app_name")"
+  sync_etc_hosts "$host" "$ip" "$tag" "app host"
 }
 
 summary() {
-  flush_warns
   hosts_hint
   local d out
   d=$(cfg .global.domain)
-  rule Access
+  section "Access"
   out=$(access_box "$(enabled_components)" "$d")
   printf '%s\n' "$out" >"$ROOT/kstack-access.txt"
-  printf '%s\n' "$out" | sed -E "s/^ ([A-Za-z]+)/ ${COLOR_BOLD}\1${COLOR_RESET}/"   # titles in bold
-  printf '\n %sSaved to %s (no passwords)%s\n' "$COLOR_DIM" "$ROOT/kstack-access.txt" "$COLOR_RESET"
-  rule "Platform access"
+  if [ -n "$COLOR_BOLD" ]; then
+    printf '%s\n' "$out" | sed -E "s/^  ([A-Za-z]+)/  ${COLOR_BOLD}\1${COLOR_RESET}/"
+  else
+    printf '%s\n' "$out"
+  fi
+  printf '\n  %sSaved to %s (no passwords)%s\n' "$COLOR_DIM" "$ROOT/kstack-access.txt" "$COLOR_RESET"
+  section "Platform access"
   if [ -z "$(allowed_ips)" ]; then
-    printf ' %sArgoCD, Grafana and Infisical are closed%s (403 for everyone)\n\n' "$COLOR_WARN" "$COLOR_RESET"
-    printf ' Access now:\n'
-    printf '   %s%-10s %-23s %s%s\n' "$COLOR_BOLD" UI URL COMMAND "$COLOR_RESET"
-    printf '   %-10s %-23s %s\n' \
+    warn "ArgoCD, Grafana and Infisical are closed (403 for everyone)"
+    printf '\n  Access now:\n'
+    printf '  %s%-10s %-24s %s%s\n' "$COLOR_BOLD" "UI" "URL" "COMMAND" "$COLOR_RESET"
+    printf '  %-10s %-24s %s\n' \
       ArgoCD https://localhost:8080 "kubectl -n argocd port-forward svc/argocd-server 8080:443" \
       Grafana http://localhost:8081 "kubectl -n monitoring port-forward svc/monitoring-grafana 8081:80" \
       Infisical http://localhost:8082 "kubectl -n infisical port-forward svc/infisical-infisical-standalone-infisical 8082:8080"
-    printf '\n Open them to your IP in %s%s%s, then git push:\n' "$COLOR_BOLD" "$CONFIG" "$COLOR_RESET"
-    printf '   %sglobal:\n     platformAccess:\n       allowedIPs: [<your-ip>/32]%s\n\n' "$COLOR_DIM" "$COLOR_RESET"
-    printf ' Behind Cloudflare or a load balancer: README > Platform access\n\n'
+    printf '\n  Open them to your IP in %s, then git push:\n' "$CONFIG"
+    printf '    global:\n      platformAccess:\n        allowedIPs: [<your-ip>/32]\n'
+    printf '\n  Behind Cloudflare or a load balancer: README > Platform access\n\n'
   else
-    printf ' ArgoCD, Grafana and Infisical only answer: %s\n\n' "$(allowed_ips)"
+    info "ArgoCD, Grafana and Infisical only answer: $(allowed_ips)"
   fi
   if [ -z "${KSTACK_DEMO:-}" ]; then
-    echo " To change anything: edit $CONFIG or $ROOT/helm/, then git push"
+    info "To change anything: edit $CONFIG or $ROOT/helm/, then git push"
   fi
   return 0
 }
@@ -1323,7 +1513,8 @@ setup() {
   # Already configured for this clone: install as is
   if [ -z "$force" ] && [ "$(repo)" = "$origin" ] && [ "$(rev)" = "$branch" ] \
      && [ -n "$(cfg .global.domain)" ] && [ "$(cfg .global.domain)" != example.com ]; then
-    log "configured (cluster.yaml: $(cfg .global.domain)): installing as is (./install.sh configure to change)"
+    info "configured (cluster.yaml: $(cfg .global.domain))"
+    info "installing as is (./install.sh configure to change)"
     return 0
   fi
   if is_public_repo "$origin"; then
@@ -1331,7 +1522,7 @@ setup() {
   fi
   kubectl version --request-timeout=10s >/dev/null 2>&1 || die "no reachable cluster in kubectl context $(active_context).
   No Kubernetes? k3s in one minute: curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC=\"--disable traefik\" sh -"
-  log "context: $(active_context). Configuring $origin ($branch). A few questions (Enter = default):"
+  info "context: $(active_context). Configuring $origin ($branch). A few questions (Enter = default):"
   local ip
   ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
   KSTACK_EMAIL=${KSTACK_EMAIL:-}
@@ -1373,7 +1564,7 @@ setup() {
     yq -i 'del(.spec.generators[0].list.elements[] | select(.app == "metrics-server"))' "$APPSET"
   fi
   if [ "$tls" != selfsigned ]; then
-    log "Let's Encrypt HTTP-01: *.$dom must point to $KSTACK_IP, port 80 open from the Internet"
+    info "Let's Encrypt HTTP-01: *.$dom must point to $KSTACK_IP, port 80 open from the Internet"
   fi
 
   # 4. commit and push (after a confirmation when someone is at the terminal)
@@ -1381,7 +1572,7 @@ setup() {
     ok "nothing to change"
     return 0
   fi
-  log "changes to your fork:"
+  info "changes to your fork:"
   git -C "$ROOT" --no-pager diff --stat
   git -C "$ROOT" --no-pager diff -- cluster.yaml argocd/app-of-apps.yaml
   if [ -z "${KSTACK_YES:-}" ] && can_prompt; then
@@ -1501,7 +1692,7 @@ first_app() {
   if [ -n "${KSTACK_DEMO:-}" ]; then
     later="curl -fsSL https://raw.githubusercontent.com/kinopshq/core/main/scripts/try.sh | bash -s first-app"
   fi
-  rule "Your first app"
+  section "First app"
   if ! confirm "${KSTACK_FIRST_APP:-}" "Deploy your first app?" n; then
     printf ' Later: %s\n' "$later"
     return 0
@@ -1524,11 +1715,10 @@ first_app() {
     printf '%s\n' "$header"
   fi
   wait_apps "$apps" "$resync" "$header" only || rc=1
-  flush_warns
-  if [ "$rc" -eq 0 ]; then rule "$name is live"; else rule "$name"; fi
+  if [ "$rc" -eq 0 ]; then section "$name is live"; else section "$name"; fi
   if [ "$route" = y ]; then
-    printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" "https://$host"
-    app_hosts_hint "$host"
+    printf '  %s%-8s%s %s\n' "$COLOR_BOLD" "URL" "$COLOR_RESET" "https://$host"
+    app_hosts_hint "$host" "$name"
   else
     printf ' %s%-8s%s %s\n' "$COLOR_BOLD" URL "$COLOR_RESET" \
       "kubectl -n $name port-forward svc/$name 8080:$port  ->  http://localhost:8080"
@@ -1723,7 +1913,7 @@ delete_apps() {
         still+=("$app")
       else
         clear_busy_line
-        printf '   %s✓%s %-20s deleted %s(%s)%s\n' "$COLOR_OK" "$COLOR_RESET" "$app" \
+        printf '  %sOK%s   %-20s deleted %s(%s)%s\n' "$COLOR_OK" "$COLOR_RESET" "$app" \
           "$COLOR_DIM" "$(duration $(( SECONDS - start )))" "$COLOR_RESET"
       fi
     done
@@ -1754,13 +1944,9 @@ ns_leftovers() {
   [ -n "${KSTACK_VERBOSE:-}" ] || return 0
   for n in "$@"; do
     if kubectl get ns "$n" >/dev/null 2>&1; then
-      log "  left in $n: $(kubectl -n "$n" get pods --no-headers 2>/dev/null | grep -c .) pods," \
-        "$(kubectl -n "$n" get pvc --no-headers 2>/dev/null | grep -c .) PVCs" \
-        "[$(kubectl -n "$n" get pvc -o jsonpath='{.items[*].metadata.name}' 2>/dev/null)]," \
-        "$(kubectl -n "$n" get secrets --no-headers 2>/dev/null | grep -c .) secrets," \
-        "$(kubectl -n "$n" get configmaps --no-headers 2>/dev/null | grep -c .) configmaps"
+      info "left in $n: $(kubectl -n "$n" get pods --no-headers 2>/dev/null | grep -c .) pods, $(kubectl -n "$n" get pvc --no-headers 2>/dev/null | grep -c .) PVCs [$(kubectl -n "$n" get pvc -o jsonpath='{.items[*].metadata.name}' 2>/dev/null)], $(kubectl -n "$n" get secrets --no-headers 2>/dev/null | grep -c .) secrets, $(kubectl -n "$n" get configmaps --no-headers 2>/dev/null | grep -c .) configmaps"
     else
-      log "  left in $n: namespace gone"
+      info "left in $n: namespace gone"
     fi
   done
 }
@@ -1809,27 +1995,28 @@ uninstall() {
   fi
 
   # 0. Show what goes away, then ask (KSTACK_YES=1: no question)
-  log "This deletes, on $(active_context):"
+  section "Uninstall"
+  info "This deletes, on $(active_context):"
   # One row per namespace: its pods and its volumes (PVCs: their data is lost)
-  printf '    %s%-22s %6s %6s %10s%s\n' "$COLOR_BOLD" NAMESPACE PODS PVCS STORAGE "$COLOR_RESET"
+  printf '  %s%-22s %6s %6s %10s%s\n' "$COLOR_BOLD" NAMESPACE PODS PVCS STORAGE "$COLOR_RESET"
   for n in ${owned[@]+"${owned[@]}"}; do
-    printf '    %-22s %6s %s\n' "$n" "$(kubectl -n "$n" get pods --no-headers 2>/dev/null | grep -c .)" \
+    printf '  %-22s %6s %s\n' "$n" "$(kubectl -n "$n" get pods --no-headers 2>/dev/null | grep -c .)" \
       "$(kubectl -n "$n" get pvc --no-headers -o custom-columns=S:.spec.resources.requests.storage 2>/dev/null \
         | awk '{v=$1+0; if ($1 ~ /Mi$/) v/=1024; if ($1 ~ /Ti$/) v*=1024; n++; t+=v}
                END {if (n) printf "%6d %8.1fGi", n, t; else printf "%6d %10s", 0, "-"}')"
   done
   if [ ${#owned[@]} -eq 0 ]; then
-    printf '    %-22s\n' none
+    printf '  %-22s\n' none
   fi
-  printf '    + ArgoCD, its Applications and the cluster-wide objects of the components\n'
+  printf '  + ArgoCD, its Applications and the cluster-wide objects of the components\n'
   for n in ${kept[@]+"${kept[@]}"}; do
-    printf '    %skept: namespace %s (not created by kinops)%s\n' "$COLOR_DIM" "$n" "$COLOR_RESET"
+    printf '  %skept: namespace %s (not created by kinops)%s\n' "$COLOR_DIM" "$n" "$COLOR_RESET"
   done
   if [ ${#apps_orphan[@]} -gt 0 ]; then
-    printf '    %skept: the resources of the Applications %s (not made by kinops)%s\n' \
+    printf '  %skept: the resources of the Applications %s (not made by kinops)%s\n' \
       "$COLOR_DIM" "${apps_orphan[*]}" "$COLOR_RESET"
   fi
-  printf '    %skept: CRDs, Cilium, your other namespaces%s\n' "$COLOR_DIM" "$COLOR_RESET"
+  printf '  %skept: CRDs, Cilium, your other namespaces%s\n' "$COLOR_DIM" "$COLOR_RESET"
   answer=$(ask "${KSTACK_YES:+yes}" "Delete all of this? yes/no" no)
   case "$answer" in
     y|Y|yes) ;;
@@ -1934,7 +2121,7 @@ uninstall() {
     fi
   fi
   for n in ${kept[@]+"${kept[@]}"}; do
-    printf '   %s-%s %-20s kept (not created by kinops)\n' "$COLOR_DIM" "$COLOR_RESET" "$n"
+    info "$n: kept (not created by kinops)"
   done
 
   # 7. The other cluster-wide objects of the components (ClusterRoles, ClusterIssuers, StorageClasses...), CRDs kept
@@ -1960,6 +2147,7 @@ uninstall() {
     kubectl -n kube-system rollout restart deployment coredns >/dev/null 2>&1 || true
   fi
   step Cleanup "cluster-wide objects, CoreDNS"
+  remove_etc_hosts
   rm -f "$ROOT/kstack-access.txt"
   ok "done (kept: CRDs, Cilium, your other namespaces)"
 }
@@ -1969,9 +2157,9 @@ command -v yq >/dev/null 2>&1 || die "yq (mikefarah, v4) is required"
 # scripts/install.sh exported KSTACK_CONTEXT). Other commands: KSTACK_CONTEXT if set, else the current context.
 case "$CMD" in
   doctor) doctor ;;
-  install) header; select_kube_context install; setup; QUIET=1; install; [ -n "${KSTACK_DEMO:-}" ] || first_app ;;   # try.sh asks it last
-  configure) header; select_kube_context configure; setup force; QUIET=1; install; first_app ;;
+  install) header; select_kube_context install; setup; install; [ -n "${KSTACK_DEMO:-}" ] || first_app ;;   # try.sh asks it last
+  configure) header; select_kube_context configure; setup force; install; first_app ;;
   first-app) KSTACK_FIRST_APP=${KSTACK_FIRST_APP-y}; first_app ;;   # asked for: no "Deploy?" question
-  uninstall) select_kube_context uninstall; uninstall ;;
+  uninstall) header; select_kube_context uninstall; uninstall ;;
   password) password "$PW_APP" ;;
 esac

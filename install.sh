@@ -1102,17 +1102,18 @@ secret_exists() { kubectl -n "$1" get secret "$2" >/dev/null 2>&1; }
 secret_cmd() { printf "kubectl -n %s get secret %s -o jsonpath='{.data.%s}' | base64 -d" "$1" "$2" "$3"; }
 access_box() {
   local comps=$1 d=$2 count=0
-  printf '  %-12s %-34s %s\n' "SERVICE" "URL" "LOGIN / COMMAND"
   # print_login TITLE HOST USER PASSWORD_CMD
   print_login() {
-    printf '  %-12s %-34s %s\n' "$1" "https://$2.$d" "user: $3"
-    printf '  %-12s %-34s %s\n' "" "" "password: $4"
+    [ "$count" -gt 0 ] && printf '\n'
+    printf '  %-10s %s\n' "$1" "https://$2.$d"
+    printf '  %-10s %-9s %s\n' "" "user" "$3" "" "password" "$4"
     count=$((count + 1))
   }
   # print_forward TITLE URL COMMAND NOTE (not on the Gateway: kubectl port-forward only)
   print_forward() {
-    printf '  %-12s %-34s %s\n' "$1" "$2" "run: $3"
-    printf '  %-12s %-34s %s\n' "" "" "note: $4"
+    [ "$count" -gt 0 ] && printf '\n'
+    printf '  %-10s %s\n' "$1" "$2"
+    printf '  %-10s %-9s %s\n' "" "run" "$3" "" "note" "$4"
     count=$((count + 1))
   }
   # Only show logins that already work (their secret exists)
@@ -1454,14 +1455,18 @@ summary() {
   section "Access"
   out=$(access_box "$(enabled_components)" "$d")
   printf '%s\n' "$out" >"$ROOT/kstack-access.txt"
-  printf '%s\n' "$out"
+  if [ -n "$COLOR_BOLD" ]; then
+    printf '%s\n' "$out" | sed -E "s/^  ([A-Za-z]+)/  ${COLOR_BOLD}\1${COLOR_RESET}/"
+  else
+    printf '%s\n' "$out"
+  fi
   printf '\n  %sSaved to %s (no passwords)%s\n' "$COLOR_DIM" "$ROOT/kstack-access.txt" "$COLOR_RESET"
   section "Platform access"
   if [ -z "$(allowed_ips)" ]; then
     warn "ArgoCD, Grafana and Infisical are closed (403 for everyone)"
     printf '\n  Access now:\n'
-    printf '  %-12s %-30s %s\n' "UI" "URL" "COMMAND"
-    printf '  %-12s %-30s %s\n' \
+    printf '  %s%-10s %-24s %s%s\n' "$COLOR_BOLD" "UI" "URL" "COMMAND" "$COLOR_RESET"
+    printf '  %-10s %-24s %s\n' \
       ArgoCD https://localhost:8080 "kubectl -n argocd port-forward svc/argocd-server 8080:443" \
       Grafana http://localhost:8081 "kubectl -n monitoring port-forward svc/monitoring-grafana 8081:80" \
       Infisical http://localhost:8082 "kubectl -n infisical port-forward svc/infisical-infisical-standalone-infisical 8082:8080"

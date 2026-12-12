@@ -1,6 +1,6 @@
 {
   "uid": "kinops-platform-health",
-  "title": "Kinops — Platform Health & Live Architecture",
+  "title": "Kinops - Platform Health & Live Architecture",
   "description": "Live platform topology and component health across Edge, Control Plane, Observability, Secrets, PostgreSQL, and Storage.",
   "tags": [
     "kinops",
@@ -50,7 +50,7 @@
     {
       "id": 1,
       "type": "canvas",
-      "title": "Kinops Core — Live Architecture & Component Health",
+      "title": "Kinops Core - Live Architecture & Component Health",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -873,7 +873,7 @@
                   "fixed": "#f8fafc"
                 },
                 "text": {
-                  "fixed": "KINOPS CORE — LIVE TOPOLOGY & HEALTH"
+                  "fixed": "KINOPS CORE - LIVE TOPOLOGY & HEALTH"
                 }
               }
             },
@@ -6233,7 +6233,7 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Top 6 Namespaces — Working Set Memory",
+      "title": "Top 6 Namespaces - Working Set Memory",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"

@@ -75,6 +75,7 @@ JSON dashboards placed under `dashboards/<folder>/<name>.json` are auto-provisio
 
 Included:
 - `Platform / Kinops Platform Health` (`dashboards/platform/kinops-platform-health.json`, default Grafana home dashboard).
+- `Network / Kinops - Cilium Network Flows & Topology` (`dashboards/network/cilium-network-flows.json`).
 - `Network / Hubble Network Flows (VictoriaLogs)` (`dashboards/network/hubble_flows.json`).
 
 Hubble static export on an existing Cilium cluster requires: `kubectl -n kube-system rollout restart ds/cilium`.

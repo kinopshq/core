@@ -1,0 +1,5193 @@
+{
+  "uid": "kinops-platform-health",
+  "title": "Kinops Platform Health",
+  "description": "Global platform architecture and real-time health overview for Kinops Core.",
+  "tags": [
+    "kinops",
+    "platform",
+    "core",
+    "overview"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 40,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Metrics",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {
+          "selected": true,
+          "text": "Prometheus",
+          "value": "prometheus"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "refresh": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Nodes Ready",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_node_status_condition{condition=\"Ready\",status=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "Nodes Ready",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#ef4444",
+                "value": null
+              },
+              {
+                "color": "#22c55e",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Pods Ready",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "Pods Ready",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#fafafa",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "NotReady Pods",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 8,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{condition=\"false\"}[5m]) * on(namespace,pod) group_left() (max by (namespace, pod) (last_over_time(kube_pod_status_phase{phase=~\"Running|Pending\"}[5m])) == 1)) or vector(0)",
+          "legendFormat": "NotReady Pods",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#22c55e",
+                "value": null
+              },
+              {
+                "color": "#f59e0b",
+                "value": 1
+              },
+              {
+                "color": "#ef4444",
+                "value": 3
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Cluster CPU",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) or vector(0)",
+          "legendFormat": "Cluster CPU",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#fafafa",
+                "value": null
+              },
+              {
+                "color": "#f59e0b",
+                "value": 70
+              },
+              {
+                "color": "#ef4444",
+                "value": 85
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Cluster RAM",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 16,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(1 - (sum(last_over_time(node_memory_MemAvailable_bytes[5m])) / clamp_min(sum(last_over_time(node_memory_MemTotal_bytes[5m])), 1))) * 100 or vector(0)",
+          "legendFormat": "Cluster RAM",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#fafafa",
+                "value": null
+              },
+              {
+                "color": "#f59e0b",
+                "value": 75
+              },
+              {
+                "color": "#ef4444",
+                "value": 90
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Restarts (1h)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 20,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "round(sum(increase(kube_pod_container_status_restarts_total[1h]))) or vector(0)",
+          "legendFormat": "Restarts (1h)",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#22c55e",
+                "value": null
+              },
+              {
+                "color": "#f59e0b",
+                "value": 1
+              },
+              {
+                "color": "#ef4444",
+                "value": 5
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 1,
+      "type": "canvas",
+      "title": "Kinops Core - Architecture Overview",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max((sum(last_over_time(kube_node_status_condition{condition=\"Ready\",status=\"true\"}[5m])) > 0) and ((sum(last_over_time(kube_pod_status_ready{condition=\"false\"}[5m]) * on(namespace,pod) group_left() (max by (namespace, pod) (last_over_time(kube_pod_status_phase{phase=~\"Running|Pending\"}[5m])) == 1)) or vector(0)) == 0), 1)) or ((sum(last_over_time(kube_node_status_condition{condition=\"Ready\",status=\"true\"}[5m])) > 0) * 0 + 0.5) or vector(0)",
+          "legendFormat": "h_platform_global",
+          "range": false,
+          "instant": true,
+          "refId": "G0"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_traefik",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_traefik",
+          "range": false,
+          "instant": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"cert-manager\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"cert-manager\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"cert-manager\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"cert-manager\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"cert-manager\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"cert-manager\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"cert-manager\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"cert-manager\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_certmgr",
+          "range": false,
+          "instant": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"cert-manager\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_certmgr",
+          "range": false,
+          "instant": true,
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_network",
+          "range": false,
+          "instant": true,
+          "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",condition=\"true\"}[5m])) or vector(0))",
+          "legendFormat": "p_network",
+          "range": false,
+          "instant": true,
+          "refId": "G"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"argocd\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"argocd\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"argocd\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"argocd\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"argocd\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"argocd\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"argocd\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"argocd\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_argocd",
+          "range": false,
+          "instant": true,
+          "refId": "H"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"argocd\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_argocd",
+          "range": false,
+          "instant": true,
+          "refId": "I"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"monitoring\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"monitoring\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"monitoring\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"monitoring\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"monitoring\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"monitoring\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"monitoring\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"monitoring\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_monitoring",
+          "range": false,
+          "instant": true,
+          "refId": "J"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"monitoring\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_monitoring",
+          "range": false,
+          "instant": true,
+          "refId": "K"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"radar\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"radar\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"radar\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"radar\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"radar\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"radar\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"radar\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"radar\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_radar",
+          "range": false,
+          "instant": true,
+          "refId": "L"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"radar\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_radar",
+          "range": false,
+          "instant": true,
+          "refId": "M"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max((((sum(last_over_time(kube_pod_status_ready{namespace=\"reloader\",condition=\"true\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\".*metrics-server.*\",condition=\"true\"}[5m])) or vector(0))) >= ((sum(last_over_time(kube_pod_status_phase{namespace=\"reloader\",phase=~\"Running|Pending\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_phase{namespace=\"kube-system\",pod=~\".*metrics-server.*\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) and (((sum(last_over_time(kube_pod_status_phase{namespace=\"reloader\",phase=~\"Running|Pending\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_phase{namespace=\"kube-system\",pod=~\".*metrics-server.*\",phase=~\"Running|Pending\"}[5m])) or vector(0))) > 0), 1)) or ((((sum(last_over_time(kube_pod_status_ready{namespace=\"reloader\",condition=\"true\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\".*metrics-server.*\",condition=\"true\"}[5m])) or vector(0))) > 0) and (((sum(last_over_time(kube_pod_status_ready{namespace=\"reloader\",condition=\"true\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\".*metrics-server.*\",condition=\"true\"}[5m])) or vector(0))) < ((sum(last_over_time(kube_pod_status_phase{namespace=\"reloader\",phase=~\"Running|Pending\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_phase{namespace=\"kube-system\",pod=~\".*metrics-server.*\",phase=~\"Running|Pending\"}[5m])) or vector(0))))) * 0 + 0.5 or ((((sum(last_over_time(kube_pod_status_phase{namespace=\"reloader\",phase=~\"Running|Pending\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_phase{namespace=\"kube-system\",pod=~\".*metrics-server.*\",phase=~\"Running|Pending\"}[5m])) or vector(0))) > 0) and (((sum(last_over_time(kube_pod_status_ready{namespace=\"reloader\",condition=\"true\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\".*metrics-server.*\",condition=\"true\"}[5m])) or vector(0))) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_ops",
+          "range": false,
+          "instant": true,
+          "refId": "N"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "((sum(last_over_time(kube_pod_status_ready{namespace=\"reloader\",condition=\"true\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\".*metrics-server.*\",condition=\"true\"}[5m])) or vector(0)))",
+          "legendFormat": "p_ops",
+          "range": false,
+          "instant": true,
+          "refId": "O"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"infisical|external-secrets\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"infisical|external-secrets\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"infisical|external-secrets\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"infisical|external-secrets\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"infisical|external-secrets\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"infisical|external-secrets\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"infisical|external-secrets\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"infisical|external-secrets\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_secrets",
+          "range": false,
+          "instant": true,
+          "refId": "P"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"infisical|external-secrets\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_secrets",
+          "range": false,
+          "instant": true,
+          "refId": "Q"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"cnpg-system\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"cnpg-system\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"cnpg-system\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"cnpg-system\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"cnpg-system\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"cnpg-system\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"cnpg-system\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"cnpg-system\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_cnpg",
+          "range": false,
+          "instant": true,
+          "refId": "R"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"cnpg-system\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_cnpg",
+          "range": false,
+          "instant": true,
+          "refId": "S"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"seaweedfs\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"seaweedfs\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"seaweedfs\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"seaweedfs\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"seaweedfs\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"seaweedfs\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"seaweedfs\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"seaweedfs\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_seaweed",
+          "range": false,
+          "instant": true,
+          "refId": "T"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"seaweedfs\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_seaweed",
+          "range": false,
+          "instant": true,
+          "refId": "U"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"openebs\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"openebs\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"openebs\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"openebs\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"openebs\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"openebs\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"openebs\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"openebs\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_openebs",
+          "range": false,
+          "instant": true,
+          "refId": "V"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"openebs\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_openebs",
+          "range": false,
+          "instant": true,
+          "refId": "W"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_persistentvolumeclaim_status_phase{phase=\"Bound\"}[5m])) or vector(0)",
+          "legendFormat": "pvcs_bound_total",
+          "range": false,
+          "instant": true,
+          "refId": "AI"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#52525b",
+                "value": null
+              },
+              {
+                "color": "#ef4444",
+                "value": 0
+              },
+              {
+                "color": "#f59e0b",
+                "value": 0.4
+              },
+              {
+                "color": "#22c55e",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h_platform_global"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0.9,
+                      "to": 2.0,
+                      "result": {
+                        "text": "HEALTHY",
+                        "color": "#22c55e",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0.3,
+                      "to": 0.89,
+                      "result": {
+                        "text": "DEGRADED",
+                        "color": "#f59e0b",
+                        "index": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": -1.0,
+                      "to": 0.29,
+                      "result": {
+                        "text": "CRITICAL",
+                        "color": "#ef4444",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#52525b",
+                      "value": null
+                    },
+                    {
+                      "color": "#ef4444",
+                      "value": 0
+                    },
+                    {
+                      "color": "#f59e0b",
+                      "value": 0.4
+                    },
+                    {
+                      "color": "#22c55e",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^h_(?!platform_global).*"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "UP",
+                        "color": "#22c55e",
+                        "index": 0
+                      },
+                      "0.5": {
+                        "text": "DEGRADED",
+                        "color": "#f59e0b",
+                        "index": 1
+                      },
+                      "0": {
+                        "text": "DOWN",
+                        "color": "#ef4444",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "OFF",
+                        "color": "#52525b",
+                        "index": 3
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0.9,
+                      "to": 2.0,
+                      "result": {
+                        "text": "UP",
+                        "color": "#22c55e",
+                        "index": 4
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0.3,
+                      "to": 0.89,
+                      "result": {
+                        "text": "DEGRADED",
+                        "color": "#f59e0b",
+                        "index": 5
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": -0.1,
+                      "to": 0.29,
+                      "result": {
+                        "text": "DOWN",
+                        "color": "#ef4444",
+                        "index": 6
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": -2.0,
+                      "to": -0.11,
+                      "result": {
+                        "text": "OFF",
+                        "color": "#52525b",
+                        "index": 7
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#52525b",
+                      "value": null
+                    },
+                    {
+                      "color": "#ef4444",
+                      "value": 0
+                    },
+                    {
+                      "color": "#f59e0b",
+                      "value": 0.4
+                    },
+                    {
+                      "color": "#22c55e",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^p_.*|^pvcs_bound_total$"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "inlineEditing": false,
+        "panZoom": false,
+        "showAdvancedTypes": true,
+        "tooltip": {
+          "mode": "single"
+        },
+        "root": {
+          "name": "Element 1",
+          "type": "frame",
+          "placement": {
+            "height": 360,
+            "left": 0,
+            "top": 0,
+            "width": 1396
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "background": {
+            "color": {
+              "fixed": "#09090b"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            },
+            "width": 0
+          },
+          "elements": [
+            {
+              "name": "bg",
+              "type": "rectangle",
+              "placement": {
+                "height": 360,
+                "left": 0,
+                "top": 0,
+                "width": 1396,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#09090b"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#09090b"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "hdr",
+              "type": "text",
+              "placement": {
+                "height": 20,
+                "left": 22,
+                "top": 12,
+                "width": 460,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 13,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "KINOPS CORE  /  PLATFORM HEALTH"
+                }
+              }
+            },
+            {
+              "name": "sub",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 22,
+                "top": 32,
+                "width": 620,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Edge, control plane, observability, secrets and storage telemetry"
+                }
+              }
+            },
+            {
+              "name": "p_pvc",
+              "type": "rectangle",
+              "placement": {
+                "height": 24,
+                "left": 1203,
+                "top": 14,
+                "width": 96,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "p_pvcl",
+              "type": "text",
+              "placement": {
+                "height": 16,
+                "left": 1213,
+                "top": 18,
+                "width": 38,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "PVCs"
+                }
+              }
+            },
+            {
+              "name": "p_pvcv",
+              "type": "metric-value",
+              "placement": {
+                "height": 16,
+                "left": 1254,
+                "top": 18,
+                "width": 36,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "size": 10,
+                "text": {
+                  "field": "pvcs_bound_total",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "gbadge",
+              "type": "metric-value",
+              "placement": {
+                "height": 24,
+                "left": 1309,
+                "top": 14,
+                "width": 67,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_platform_global",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#052e16"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_platform_global",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "sep_0",
+              "type": "rectangle",
+              "placement": {
+                "height": 1,
+                "left": 22,
+                "top": 54,
+                "width": 1354,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#27272a"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#27272a"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "transparent"
+                  },
+                  "width": 0
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "sl_0",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 22,
+                "top": 80,
+                "width": 130,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 11,
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "text": {
+                  "fixed": "L1 / EDGE"
+                }
+              }
+            },
+            {
+              "name": "ss_0",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 22,
+                "top": 100,
+                "width": 130,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Ingress · TLS · DNS"
+                }
+              }
+            },
+            {
+              "name": "sep_1",
+              "type": "rectangle",
+              "placement": {
+                "height": 1,
+                "left": 22,
+                "top": 154,
+                "width": 1354,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#27272a"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#27272a"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "transparent"
+                  },
+                  "width": 0
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "sl_1",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 22,
+                "top": 180,
+                "width": 130,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 11,
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "text": {
+                  "fixed": "L2 / CONTROL"
+                }
+              }
+            },
+            {
+              "name": "ss_1",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 22,
+                "top": 200,
+                "width": 130,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "GitOps · Obs · Ops"
+                }
+              }
+            },
+            {
+              "name": "sep_2",
+              "type": "rectangle",
+              "placement": {
+                "height": 1,
+                "left": 22,
+                "top": 254,
+                "width": 1354,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#27272a"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#27272a"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "transparent"
+                  },
+                  "width": 0
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "sl_2",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 22,
+                "top": 280,
+                "width": 130,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 11,
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "text": {
+                  "fixed": "L3 / DATA"
+                }
+              }
+            },
+            {
+              "name": "ss_2",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 22,
+                "top": 300,
+                "width": 130,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Secrets · PG · S3 · PVC"
+                }
+              }
+            },
+            {
+              "name": "c_traefik",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 166,
+                "top": 68,
+                "width": 388,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_traefik",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 180,
+                "top": 84,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_traefik",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_traefik",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 198,
+                "top": 80,
+                "width": 282,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "Traefik Gateway"
+                }
+              }
+            },
+            {
+              "name": "d_traefik",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 198,
+                "top": 102,
+                "width": 342,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Gateway API · HTTPS Termination"
+                }
+              }
+            },
+            {
+              "name": "pl_traefik",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 198,
+                "top": 120,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_traefik",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 240,
+                "top": 120,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_traefik",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_traefik",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 486,
+                "top": 80,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_traefik",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_traefik",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_certmgr",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 577,
+                "top": 68,
+                "width": 388,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_certmgr",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 591,
+                "top": 84,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_certmgr",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_certmgr",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 609,
+                "top": 80,
+                "width": 282,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "cert-manager"
+                }
+              }
+            },
+            {
+              "name": "d_certmgr",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 609,
+                "top": 102,
+                "width": 342,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "TLS Automation · ClusterIssuer"
+                }
+              }
+            },
+            {
+              "name": "pl_certmgr",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 609,
+                "top": 120,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_certmgr",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 651,
+                "top": 120,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_certmgr",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_certmgr",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 897,
+                "top": 80,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_certmgr",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_certmgr",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_network",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 988,
+                "top": 68,
+                "width": 388,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_network",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 1002,
+                "top": 84,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_network",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_network",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 1020,
+                "top": 80,
+                "width": 282,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "Network & DNS"
+                }
+              }
+            },
+            {
+              "name": "d_network",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 1020,
+                "top": 102,
+                "width": 342,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "CoreDNS · Cilium CNI · External-DNS"
+                }
+              }
+            },
+            {
+              "name": "pl_network",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 1020,
+                "top": 120,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_network",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 1062,
+                "top": 120,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_network",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_network",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 1308,
+                "top": 80,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_network",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_network",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_argocd",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 166,
+                "top": 168,
+                "width": 286,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_argocd",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 180,
+                "top": 184,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_argocd",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_argocd",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 198,
+                "top": 180,
+                "width": 180,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "ArgoCD GitOps"
+                }
+              }
+            },
+            {
+              "name": "d_argocd",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 198,
+                "top": 202,
+                "width": 240,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "App-of-Apps · RollingSync"
+                }
+              }
+            },
+            {
+              "name": "pl_argocd",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 198,
+                "top": 220,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_argocd",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 240,
+                "top": 220,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_argocd",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_argocd",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 384,
+                "top": 180,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_argocd",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_argocd",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_monitoring",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 474,
+                "top": 168,
+                "width": 286,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_monitoring",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 488,
+                "top": 184,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_monitoring",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_monitoring",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 506,
+                "top": 180,
+                "width": 180,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "Observability"
+                }
+              }
+            },
+            {
+              "name": "d_monitoring",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 506,
+                "top": 202,
+                "width": 240,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Prom · VM · VL · Grafana"
+                }
+              }
+            },
+            {
+              "name": "pl_monitoring",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 506,
+                "top": 220,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_monitoring",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 548,
+                "top": 220,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_monitoring",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_monitoring",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 692,
+                "top": 180,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_monitoring",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_monitoring",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_radar",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 782,
+                "top": 168,
+                "width": 286,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_radar",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 796,
+                "top": 184,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_radar",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_radar",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 814,
+                "top": 180,
+                "width": 180,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "Radar UI"
+                }
+              }
+            },
+            {
+              "name": "d_radar",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 814,
+                "top": 202,
+                "width": 240,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Read-only Cluster Explorer"
+                }
+              }
+            },
+            {
+              "name": "pl_radar",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 814,
+                "top": 220,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_radar",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 856,
+                "top": 220,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_radar",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_radar",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 1000,
+                "top": 180,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_radar",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_radar",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_ops",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 1090,
+                "top": 168,
+                "width": 286,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_ops",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 1104,
+                "top": 184,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_ops",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_ops",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 1122,
+                "top": 180,
+                "width": 180,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "Ops Controllers"
+                }
+              }
+            },
+            {
+              "name": "d_ops",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 1122,
+                "top": 202,
+                "width": 240,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Reloader · metrics-server"
+                }
+              }
+            },
+            {
+              "name": "pl_ops",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 1122,
+                "top": 220,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_ops",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 1164,
+                "top": 220,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_ops",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_ops",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 1308,
+                "top": 180,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_ops",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_ops",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_eso",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 166,
+                "top": 268,
+                "width": 286,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_eso",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 180,
+                "top": 284,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_secrets",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_eso",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 198,
+                "top": 280,
+                "width": 180,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "Infisical & ESO"
+                }
+              }
+            },
+            {
+              "name": "d_eso",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 198,
+                "top": 302,
+                "width": 240,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Secrets Vault · Sync"
+                }
+              }
+            },
+            {
+              "name": "pl_eso",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 198,
+                "top": 320,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_eso",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 240,
+                "top": 320,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_secrets",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_eso",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 384,
+                "top": 280,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_secrets",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_secrets",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_cnpg",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 474,
+                "top": 268,
+                "width": 286,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_cnpg",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 488,
+                "top": 284,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_cnpg",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_cnpg",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 506,
+                "top": 280,
+                "width": 180,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "CloudNativePG"
+                }
+              }
+            },
+            {
+              "name": "d_cnpg",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 506,
+                "top": 302,
+                "width": 240,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "HA PostgreSQL · Backups"
+                }
+              }
+            },
+            {
+              "name": "pl_cnpg",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 506,
+                "top": 320,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_cnpg",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 548,
+                "top": 320,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_cnpg",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_cnpg",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 692,
+                "top": 280,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_cnpg",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_cnpg",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_seaweed",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 782,
+                "top": 268,
+                "width": 286,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_seaweed",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 796,
+                "top": 284,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_seaweed",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_seaweed",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 814,
+                "top": 280,
+                "width": 180,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "SeaweedFS S3"
+                }
+              }
+            },
+            {
+              "name": "d_seaweed",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 814,
+                "top": 302,
+                "width": 240,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "In-Cluster S3 Storage"
+                }
+              }
+            },
+            {
+              "name": "pl_seaweed",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 814,
+                "top": 320,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_seaweed",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 856,
+                "top": 320,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_seaweed",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_seaweed",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 1000,
+                "top": 280,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_seaweed",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_seaweed",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_openebs",
+              "type": "rectangle",
+              "placement": {
+                "height": 74,
+                "left": 1090,
+                "top": 268,
+                "width": 286,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                },
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "led_openebs",
+              "type": "ellipse",
+              "placement": {
+                "height": 10,
+                "left": 1104,
+                "top": 284,
+                "width": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_openebs",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 12,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_openebs",
+              "type": "text",
+              "placement": {
+                "height": 18,
+                "left": 1122,
+                "top": 280,
+                "width": 180,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "OpenEBS Storage"
+                }
+              }
+            },
+            {
+              "name": "d_openebs",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 1122,
+                "top": 302,
+                "width": 240,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Local Persistent Volumes"
+                }
+              }
+            },
+            {
+              "name": "pl_openebs",
+              "type": "text",
+              "placement": {
+                "height": 14,
+                "left": 1122,
+                "top": 320,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#52525b"
+                },
+                "text": {
+                  "fixed": "ready"
+                }
+              }
+            },
+            {
+              "name": "pv_openebs",
+              "type": "metric-value",
+              "placement": {
+                "height": 14,
+                "left": 1164,
+                "top": 320,
+                "width": 48,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "size": 10,
+                "text": {
+                  "field": "p_openebs",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "st_openebs",
+              "type": "metric-value",
+              "placement": {
+                "height": 18,
+                "left": 1308,
+                "top": 280,
+                "width": 56,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_openebs",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#09090b"
+                },
+                "size": 9,
+                "text": {
+                  "field": "h_openebs",
+                  "mode": "field"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Resource Utilization (%)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 9,
+        "x": 0,
+        "y": 14
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100) or vector(0)",
+          "legendFormat": "CPU",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(1 - (sum(last_over_time(node_memory_MemAvailable_bytes[5m])) / clamp_min(sum(last_over_time(node_memory_MemTotal_bytes[5m])), 1))) * 100 or vector(0)",
+          "legendFormat": "RAM",
+          "range": true,
+          "instant": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(1 - (sum(last_over_time(node_filesystem_avail_bytes{mountpoint=\"/\",fstype!=\"rootfs\"}[5m])) / clamp_min(sum(last_over_time(node_filesystem_size_bytes{mountpoint=\"/\",fstype!=\"rootfs\"}[5m])), 1))) * 100 or vector(0)",
+          "legendFormat": "Disk",
+          "range": true,
+          "instant": false,
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 1.5,
+            "fillOpacity": 6,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#fafafa"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RAM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#a1a1aa"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Disk"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#52525b"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "Namespace Readiness",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 7,
+        "x": 9,
+        "y": 14
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sort((sum by (namespace) (last_over_time(kube_pod_status_ready{condition=\"true\"}[5m])) / clamp_min(sum by (namespace) (last_over_time(kube_pod_status_phase{phase=~\"Running|Pending\"}[5m])), 1)) * 100 and (sum by (namespace) (last_over_time(kube_pod_status_phase{phase=~\"Running|Pending\"}[5m])) > 0))",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#ef4444",
+                "value": null
+              },
+              {
+                "color": "#f59e0b",
+                "value": 50
+              },
+              {
+                "color": "#22c55e",
+                "value": 99
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Top 6 Memory Namespaces",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 16,
+        "y": 14
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "topk(6, sum by (namespace) (last_over_time(container_memory_working_set_bytes{container!=\"\",image!=\"\"}[5m])))",
+          "legendFormat": "{{namespace}}",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 1.5,
+            "fillOpacity": 6,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "status-history",
+      "title": "Component Availability Matrix (1h)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "Traefik",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"cert-manager\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"cert-manager\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"cert-manager\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"cert-manager\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"cert-manager\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"cert-manager\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"cert-manager\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"cert-manager\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "cert-manager",
+          "range": true,
+          "instant": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium|external-dns\",pod=~\".*cilium.*|.*coredns.*|.*external-dns.*\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "Network/DNS",
+          "range": true,
+          "instant": false,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"argocd\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"argocd\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"argocd\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"argocd\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"argocd\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"argocd\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"argocd\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"argocd\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "ArgoCD",
+          "range": true,
+          "instant": false,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"monitoring\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"monitoring\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"monitoring\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"monitoring\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"monitoring\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"monitoring\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"monitoring\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"monitoring\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "Observability",
+          "range": true,
+          "instant": false,
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"radar\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"radar\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"radar\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"radar\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"radar\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"radar\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"radar\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"radar\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "Radar",
+          "range": true,
+          "instant": false,
+          "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max((((sum(last_over_time(kube_pod_status_ready{namespace=\"reloader\",condition=\"true\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\".*metrics-server.*\",condition=\"true\"}[5m])) or vector(0))) >= ((sum(last_over_time(kube_pod_status_phase{namespace=\"reloader\",phase=~\"Running|Pending\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_phase{namespace=\"kube-system\",pod=~\".*metrics-server.*\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) and (((sum(last_over_time(kube_pod_status_phase{namespace=\"reloader\",phase=~\"Running|Pending\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_phase{namespace=\"kube-system\",pod=~\".*metrics-server.*\",phase=~\"Running|Pending\"}[5m])) or vector(0))) > 0), 1)) or ((((sum(last_over_time(kube_pod_status_ready{namespace=\"reloader\",condition=\"true\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\".*metrics-server.*\",condition=\"true\"}[5m])) or vector(0))) > 0) and (((sum(last_over_time(kube_pod_status_ready{namespace=\"reloader\",condition=\"true\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\".*metrics-server.*\",condition=\"true\"}[5m])) or vector(0))) < ((sum(last_over_time(kube_pod_status_phase{namespace=\"reloader\",phase=~\"Running|Pending\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_phase{namespace=\"kube-system\",pod=~\".*metrics-server.*\",phase=~\"Running|Pending\"}[5m])) or vector(0))))) * 0 + 0.5 or ((((sum(last_over_time(kube_pod_status_phase{namespace=\"reloader\",phase=~\"Running|Pending\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_phase{namespace=\"kube-system\",pod=~\".*metrics-server.*\",phase=~\"Running|Pending\"}[5m])) or vector(0))) > 0) and (((sum(last_over_time(kube_pod_status_ready{namespace=\"reloader\",condition=\"true\"}[5m])) or vector(0)) + (sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\".*metrics-server.*\",condition=\"true\"}[5m])) or vector(0))) == 0)) * 0 or vector(-1)",
+          "legendFormat": "Ops Controllers",
+          "range": true,
+          "instant": false,
+          "refId": "G"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"infisical|external-secrets\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"infisical|external-secrets\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"infisical|external-secrets\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"infisical|external-secrets\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"infisical|external-secrets\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"infisical|external-secrets\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"infisical|external-secrets\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"infisical|external-secrets\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "Secrets/ESO",
+          "range": true,
+          "instant": false,
+          "refId": "H"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"cnpg-system\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"cnpg-system\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"cnpg-system\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"cnpg-system\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"cnpg-system\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"cnpg-system\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"cnpg-system\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"cnpg-system\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "CloudNativePG",
+          "range": true,
+          "instant": false,
+          "refId": "I"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"seaweedfs\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"seaweedfs\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"seaweedfs\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"seaweedfs\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"seaweedfs\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"seaweedfs\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"seaweedfs\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"seaweedfs\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "SeaweedFS S3",
+          "range": true,
+          "instant": false,
+          "refId": "J"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"openebs\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"openebs\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"openebs\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"openebs\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"openebs\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"openebs\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"openebs\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"openebs\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "OpenEBS",
+          "range": true,
+          "instant": false,
+          "refId": "K"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "UP",
+                  "color": "#22c55e",
+                  "index": 0
+                },
+                "0.5": {
+                  "text": "DEGRADED",
+                  "color": "#f59e0b",
+                  "index": 1
+                },
+                "0": {
+                  "text": "DOWN",
+                  "color": "#ef4444",
+                  "index": 2
+                },
+                "-1": {
+                  "text": "OFF",
+                  "color": "#52525b",
+                  "index": 3
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.9,
+                "to": 2.0,
+                "result": {
+                  "text": "UP",
+                  "color": "#22c55e",
+                  "index": 4
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.3,
+                "to": 0.89,
+                "result": {
+                  "text": "DEGRADED",
+                  "color": "#f59e0b",
+                  "index": 5
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": -0.1,
+                "to": 0.29,
+                "result": {
+                  "text": "DOWN",
+                  "color": "#ef4444",
+                  "index": 6
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": -2.0,
+                "to": -0.11,
+                "result": {
+                  "text": "OFF",
+                  "color": "#52525b",
+                  "index": 7
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#52525b"
+          },
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colWidth": 0.92,
+        "rowHeight": 0.72,
+        "showValue": "never",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    }
+  ]
+}

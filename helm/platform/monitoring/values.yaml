@@ -16,7 +16,7 @@ kube-prometheus-stack:
     grafana.ini:
       server:
         root_url: https://grafana.{{ .Values.global.domain }}
-      # Home page = Platform / Kinops - Platform Health & Live Architecture (users can still pick their own)
+      # Home page = Platform / Kinops Platform Health (users can still pick their own)
       dashboards:
         default_home_dashboard_path: /tmp/dashboards/Platform/kinops_platform_health.json
     resources:

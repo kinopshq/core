@@ -73,7 +73,9 @@ ArgoCD shows `monitoring` OutOfSync while the StatefulSet is at 0: expected, it 
 
 JSON dashboards placed under `dashboards/<folder>/<name>.json` are auto-provisioned as ConfigMaps (`templates/cm-dashboards.yaml`) into the matching Grafana folder (sidecar label `grafana_dashboard: "1"`, annotation `grafana_folder`).
 
-Included: `Network / Hubble Network Flows (VictoriaLogs)` (`dashboards/network/hubble_flows.json`).
+Included:
+- `Platform / Kinops — Platform Health & Live Architecture` (`dashboards/platform/kinops-platform-health.json`, default Grafana home dashboard).
+- `Network / Hubble Network Flows (VictoriaLogs)` (`dashboards/network/hubble_flows.json`).
 
 Hubble static export on an existing Cilium cluster requires: `kubectl -n kube-system rollout restart ds/cilium`.
 

@@ -1,0 +1,4996 @@
+{
+  "uid": "kinops-cilium-network-flows",
+  "title": "Kinops - Cilium Network Flows & Topology",
+  "tags": [
+    "kinops",
+    "cilium",
+    "hubble",
+    "traefik",
+    "network",
+    "canvas"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 40,
+  "refresh": "1m",
+  "editable": true,
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "title": "Reset Filters",
+      "type": "link",
+      "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All",
+      "icon": "bolt",
+      "keepTime": true
+    },
+    {
+      "title": "Platform Health",
+      "type": "link",
+      "url": "/d/kinops-platform-health",
+      "icon": "dashboard",
+      "keepTime": true
+    },
+    {
+      "title": "Hubble Flows",
+      "type": "link",
+      "url": "/d/hubble-network-flows-vl",
+      "icon": "external link",
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "type": "datasource",
+        "query": "prometheus",
+        "hide": 2,
+        "refresh": 1,
+        "current": {},
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "DS_VICTORIALOGS",
+        "type": "datasource",
+        "query": "victoriametrics-logs-datasource",
+        "hide": 2,
+        "refresh": 1,
+        "current": {},
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "source_namespace",
+        "label": "Source NS",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "${DS_VICTORIALOGS}"
+        },
+        "query": {
+          "field": "flow.source.namespace",
+          "limit": 100,
+          "query": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND flow.verdict:*",
+          "type": "fieldValue",
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": "*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "refresh": 2
+      },
+      {
+        "name": "destination_namespace",
+        "label": "Dest NS",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "${DS_VICTORIALOGS}"
+        },
+        "query": {
+          "field": "flow.destination.namespace",
+          "limit": 100,
+          "query": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND flow.verdict:*",
+          "type": "fieldValue",
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": "*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "refresh": 2
+      },
+      {
+        "name": "workload",
+        "label": "Workload (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": ".*",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "port",
+        "label": "Port (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": ".*",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "node",
+        "label": "Node",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "${DS_VICTORIALOGS}"
+        },
+        "query": {
+          "field": "kubernetes.pod_node_name",
+          "limit": 20,
+          "query": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND flow.verdict:*",
+          "type": "fieldValue",
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": "*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "refresh": 2
+      },
+      {
+        "name": "verdict",
+        "label": "Verdict",
+        "type": "custom",
+        "query": "FORWARDED,DROPPED,ERROR,AUDIT",
+        "multi": true,
+        "includeAll": true,
+        "allValue": "*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "FORWARDED",
+            "value": "FORWARDED"
+          },
+          {
+            "text": "DROPPED",
+            "value": "DROPPED"
+          },
+          {
+            "text": "ERROR",
+            "value": "ERROR"
+          },
+          {
+            "text": "AUDIT",
+            "value": "AUDIT"
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Cilium Agents Ready",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium\",pod=~\"cilium-.*\",pod!~\"cilium-(operator|envoy|hubble)-.*\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "agents",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#ef4444",
+                "value": null
+              },
+              {
+                "color": "#22c55e",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Active Flows",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | stats count() as flows",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#fafafa",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Dropped Flows",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.verdict:=\"DROPPED\" | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | stats count() as drops",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#22c55e",
+                "value": null
+              },
+              {
+                "color": "#f59e0b",
+                "value": 1
+              },
+              {
+                "color": "#ef4444",
+                "value": 20
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Drop Rate",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | stats count() as total, count() if (flow.verdict:=\"DROPPED\") as dropped | math (dropped / max(total, 1)) * 100 as drop_pct | fields drop_pct",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#22c55e",
+                "value": null
+              },
+              {
+                "color": "#f59e0b",
+                "value": 1
+              },
+              {
+                "color": "#ef4444",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "DNS Queries (:53)",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.l4.UDP.destination_port:=\"53\" | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | stats count() as dns",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#fafafa",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Traefik Ingress RPS",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(traefik_entrypoint_requests_total[5m])) or vector(0)",
+          "legendFormat": "rps",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#fafafa",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "canvas",
+      "title": "Live Network Path: External -> Traefik -> Cilium eBPF -> Workloads & CoreDNS",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "clamp_max(sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium\",pod=~\"cilium-.*\",pod!~\"cilium-(operator|envoy|hubble)-.*\",condition=\"true\"}[5m])) or vector(0), 1)",
+          "legendFormat": "h_network_global",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "clamp_max(sum(last_over_time(kube_pod_status_ready{namespace=\"traefik\",condition=\"true\"}[5m])) or vector(0), 1)",
+          "legendFormat": "h_traefik",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=\"traefik\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_traefik",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "clamp_max(sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium\",pod=~\"cilium-.*\",pod!~\"cilium-(operator|envoy|hubble)-.*\",condition=\"true\"}[5m])) or vector(0), 1)",
+          "legendFormat": "h_cilium",
+          "range": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"kube-system|cilium\",pod=~\"cilium-.*\",pod!~\"cilium-(operator|envoy|hubble)-.*\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_cilium",
+          "range": true,
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "clamp_max(sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\"coredns-.*\",condition=\"true\"}[5m])) or vector(0), 1)",
+          "legendFormat": "h_coredns",
+          "range": true,
+          "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=\"kube-system\",pod=~\"coredns-.*\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_coredns",
+          "range": true,
+          "refId": "G"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "clamp_max(sum(last_over_time(kube_pod_status_ready{condition=\"true\"}[5m])) or vector(0), 1)",
+          "legendFormat": "h_workloads",
+          "range": true,
+          "refId": "H"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(kube_pod_status_ready{condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_workloads",
+          "range": true,
+          "refId": "I"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(traefik_entrypoint_requests_total[5m])) or vector(0)",
+          "legendFormat": "traefik_rps",
+          "range": true,
+          "refId": "J"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "(histogram_quantile(0.95, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket[5m]))) * 1000) or vector(0)",
+          "legendFormat": "traefik_p95_ms",
+          "range": true,
+          "refId": "K"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(cilium_forward_count_total[5m])) or vector(0)",
+          "legendFormat": "cilium_fwd_rate",
+          "range": true,
+          "refId": "L"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(cilium_drop_count_total[5m])) or vector(0)",
+          "legendFormat": "cilium_drop_rate",
+          "range": true,
+          "refId": "M"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "((sum(rate(cilium_drop_count_total[5m])) or vector(0)) > bool 0)",
+          "legendFormat": "h_drops_alert",
+          "range": true,
+          "refId": "N"
+        }
+      ],
+      "options": {
+        "inlineEditing": false,
+        "panZoom": false,
+        "showAdvancedTypes": true,
+        "root": {
+          "name": "Element 1",
+          "type": "frame",
+          "placement": {
+            "top": 0,
+            "left": 0,
+            "width": 1412,
+            "height": 332
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "background": {
+            "color": {
+              "fixed": "#09090b"
+            }
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            },
+            "width": 0
+          },
+          "elements": [
+            {
+              "name": "bg",
+              "type": "rectangle",
+              "placement": {
+                "left": 0,
+                "top": 0,
+                "width": 1412,
+                "height": 332,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#09090b"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#09090b"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                }
+              }
+            },
+            {
+              "name": "hdr",
+              "type": "text",
+              "placement": {
+                "left": 22,
+                "top": 12,
+                "width": 540,
+                "height": 20,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 13,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "KINOPS NETWORK  /  CILIUM LIVE DATAPLANE"
+                }
+              }
+            },
+            {
+              "name": "sub",
+              "type": "text",
+              "placement": {
+                "left": 22,
+                "top": 32,
+                "width": 740,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "External traffic -> Traefik Gateway API -> Cilium eBPF & Hubble -> Workloads, CoreDNS and Policy Enforcement"
+                }
+              }
+            },
+            {
+              "name": "pill_fwd",
+              "type": "rectangle",
+              "placement": {
+                "left": 1065,
+                "top": 14,
+                "width": 135,
+                "height": 24,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                }
+              }
+            },
+            {
+              "name": "pill_fwd_l",
+              "type": "text",
+              "placement": {
+                "left": 1075,
+                "top": 18,
+                "width": 42,
+                "height": 16,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "FWD/s"
+                }
+              }
+            },
+            {
+              "name": "pill_fwd_v",
+              "type": "metric-value",
+              "placement": {
+                "left": 1120,
+                "top": 18,
+                "width": 70,
+                "height": 16,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#22c55e"
+                },
+                "text": {
+                  "field": "cilium_fwd_rate",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "pill_drop",
+              "type": "rectangle",
+              "placement": {
+                "left": 1210,
+                "top": 14,
+                "width": 115,
+                "height": 24,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                }
+              }
+            },
+            {
+              "name": "pill_drop_l",
+              "type": "text",
+              "placement": {
+                "left": 1220,
+                "top": 18,
+                "width": 42,
+                "height": 16,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "DROP/s"
+                }
+              }
+            },
+            {
+              "name": "pill_drop_v",
+              "type": "metric-value",
+              "placement": {
+                "left": 1264,
+                "top": 18,
+                "width": 52,
+                "height": 16,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#f59e0b"
+                },
+                "text": {
+                  "field": "cilium_drop_rate",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "gbadge",
+              "type": "metric-value",
+              "placement": {
+                "left": 1334,
+                "top": 14,
+                "width": 60,
+                "height": 24,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_network_global",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "field": "h_network_global",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "sep_top",
+              "type": "rectangle",
+              "placement": {
+                "left": 22,
+                "top": 52,
+                "width": 1372,
+                "height": 1,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#27272a"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#27272a"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "transparent"
+                  },
+                  "width": 0
+                }
+              }
+            },
+            {
+              "name": "c_world",
+              "type": "rectangle",
+              "placement": {
+                "left": 24,
+                "top": 120,
+                "width": 206,
+                "height": 110,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "c_traefik",
+                  "path": "straight",
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "color": {
+                    "fixed": "#38bdf8"
+                  },
+                  "size": {
+                    "field": "traefik_rps",
+                    "fixed": 2.2,
+                    "min": 1.6,
+                    "max": 2.8
+                  }
+                }
+              ],
+              "links": [
+                {
+                  "title": "Filter Source = world",
+                  "url": "/d/kinops-cilium-network-flows?var-source_namespace=world&${__url_time_range}"
+                }
+              ]
+            },
+            {
+              "name": "led_world",
+              "type": "ellipse",
+              "placement": {
+                "left": 38,
+                "top": 136,
+                "width": 10,
+                "height": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_traefik",
+                  "fixed": "#38bdf8"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 10,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_world",
+              "type": "text",
+              "placement": {
+                "left": 56,
+                "top": 132,
+                "width": 154,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "External / World"
+                }
+              }
+            },
+            {
+              "name": "d_world",
+              "type": "text",
+              "placement": {
+                "left": 38,
+                "top": 154,
+                "width": 180,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Client HTTPS / L2 LB"
+                }
+              }
+            },
+            {
+              "name": "l_world_rps",
+              "type": "text",
+              "placement": {
+                "left": 38,
+                "top": 184,
+                "width": 78,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Ingress RPS"
+                }
+              }
+            },
+            {
+              "name": "v_world_rps",
+              "type": "metric-value",
+              "placement": {
+                "left": 120,
+                "top": 182,
+                "width": 96,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#38bdf8"
+                },
+                "text": {
+                  "field": "traefik_rps",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "l_world_p95",
+              "type": "text",
+              "placement": {
+                "left": 38,
+                "top": 204,
+                "width": 78,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "HTTP p95"
+                }
+              }
+            },
+            {
+              "name": "v_world_p95",
+              "type": "metric-value",
+              "placement": {
+                "left": 120,
+                "top": 202,
+                "width": 96,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "size": 11,
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "text": {
+                  "field": "traefik_p95_ms",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_traefik",
+              "type": "rectangle",
+              "placement": {
+                "left": 298,
+                "top": 120,
+                "width": 242,
+                "height": 110,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "c_cilium",
+                  "path": "straight",
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "color": {
+                    "fixed": "#22c55e"
+                  },
+                  "size": {
+                    "field": "traefik_rps",
+                    "fixed": 2.2,
+                    "min": 1.6,
+                    "max": 2.8
+                  }
+                }
+              ],
+              "links": [
+                {
+                  "title": "Filter Traefik Flows",
+                  "url": "/d/kinops-cilium-network-flows?var-workload=traefik&${__url_time_range}"
+                },
+                {
+                  "title": "Platform Health",
+                  "url": "/d/kinops-platform-health"
+                }
+              ]
+            },
+            {
+              "name": "led_traefik",
+              "type": "ellipse",
+              "placement": {
+                "left": 312,
+                "top": 136,
+                "width": 10,
+                "height": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_traefik",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 10,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_traefik",
+              "type": "text",
+              "placement": {
+                "left": 330,
+                "top": 132,
+                "width": 142,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "Traefik Gateway"
+                }
+              }
+            },
+            {
+              "name": "st_traefik",
+              "type": "metric-value",
+              "placement": {
+                "left": 478,
+                "top": 132,
+                "width": 48,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_traefik",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "field": "h_traefik",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "d_traefik",
+              "type": "text",
+              "placement": {
+                "left": 312,
+                "top": 154,
+                "width": 214,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Gateway API - TLS Terminate"
+                }
+              }
+            },
+            {
+              "name": "l_tr_pods",
+              "type": "text",
+              "placement": {
+                "left": 312,
+                "top": 184,
+                "width": 80,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Ready Pods"
+                }
+              }
+            },
+            {
+              "name": "v_tr_pods",
+              "type": "metric-value",
+              "placement": {
+                "left": 420,
+                "top": 182,
+                "width": 106,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "field": "p_traefik",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "l_tr_rps",
+              "type": "text",
+              "placement": {
+                "left": 312,
+                "top": 204,
+                "width": 80,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Throughput"
+                }
+              }
+            },
+            {
+              "name": "v_tr_rps",
+              "type": "metric-value",
+              "placement": {
+                "left": 420,
+                "top": 202,
+                "width": 106,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "size": 11,
+                "color": {
+                  "fixed": "#22c55e"
+                },
+                "text": {
+                  "field": "traefik_rps",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_cilium",
+              "type": "rectangle",
+              "placement": {
+                "left": 608,
+                "top": 106,
+                "width": 276,
+                "height": 138,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#3f3f46"
+                },
+                "width": 1.5
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#3f3f46"
+                  },
+                  "width": 1.5
+                }
+              },
+              "connections": [
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0.62
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "c_workloads",
+                  "path": "straight",
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "color": {
+                    "fixed": "#22c55e"
+                  },
+                  "size": {
+                    "field": "cilium_fwd_rate",
+                    "fixed": 2.2,
+                    "min": 1.6,
+                    "max": 2.8
+                  }
+                },
+                {
+                  "source": {
+                    "x": 1,
+                    "y": 0.0
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "c_coredns",
+                  "path": "straight",
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "color": {
+                    "fixed": "#38bdf8"
+                  },
+                  "size": {
+                    "fixed": 2.2
+                  }
+                },
+                {
+                  "source": {
+                    "x": 1,
+                    "y": -0.62
+                  },
+                  "target": {
+                    "x": -1,
+                    "y": 0
+                  },
+                  "targetName": "c_drops",
+                  "path": "straight",
+                  "direction": "forward",
+                  "lineStyle": {
+                    "style": "dashed",
+                    "animate": true
+                  },
+                  "color": {
+                    "fixed": "#ef4444"
+                  },
+                  "size": {
+                    "field": "cilium_drop_rate",
+                    "fixed": 2.2,
+                    "min": 1.6,
+                    "max": 2.8
+                  }
+                }
+              ],
+              "links": [
+                {
+                  "title": "Reset All Filters",
+                  "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                },
+                {
+                  "title": "Hubble Flows Explorer",
+                  "url": "/d/hubble-network-flows-vl"
+                }
+              ]
+            },
+            {
+              "name": "led_cilium",
+              "type": "ellipse",
+              "placement": {
+                "left": 622,
+                "top": 122,
+                "width": 10,
+                "height": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_cilium",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 10,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_cilium",
+              "type": "text",
+              "placement": {
+                "left": 640,
+                "top": 118,
+                "width": 175,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "Cilium eBPF & Hubble"
+                }
+              }
+            },
+            {
+              "name": "st_cilium",
+              "type": "metric-value",
+              "placement": {
+                "left": 822,
+                "top": 118,
+                "width": 48,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_cilium",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "field": "h_cilium",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "d_cilium",
+              "type": "text",
+              "placement": {
+                "left": 622,
+                "top": 140,
+                "width": 248,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "CNI - kube-proxy replacement - L3/L4/L7"
+                }
+              }
+            },
+            {
+              "name": "l_cil_agents",
+              "type": "text",
+              "placement": {
+                "left": 622,
+                "top": 170,
+                "width": 110,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Agents Ready"
+                }
+              }
+            },
+            {
+              "name": "v_cil_agents",
+              "type": "metric-value",
+              "placement": {
+                "left": 756,
+                "top": 168,
+                "width": 114,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "field": "p_cilium",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "l_cil_fwd",
+              "type": "text",
+              "placement": {
+                "left": 622,
+                "top": 192,
+                "width": 110,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Forwarded pkt/s"
+                }
+              }
+            },
+            {
+              "name": "v_cil_fwd",
+              "type": "metric-value",
+              "placement": {
+                "left": 756,
+                "top": 190,
+                "width": 114,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "size": 11,
+                "color": {
+                  "fixed": "#22c55e"
+                },
+                "text": {
+                  "field": "cilium_fwd_rate",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "l_cil_drp",
+              "type": "text",
+              "placement": {
+                "left": 622,
+                "top": 214,
+                "width": 110,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Dropped pkt/s"
+                }
+              }
+            },
+            {
+              "name": "v_cil_drp",
+              "type": "metric-value",
+              "placement": {
+                "left": 756,
+                "top": 212,
+                "width": 114,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "right",
+                "valign": "middle",
+                "size": 11,
+                "color": {
+                  "fixed": "#f59e0b"
+                },
+                "text": {
+                  "field": "cilium_drop_rate",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_workloads",
+              "type": "rectangle",
+              "placement": {
+                "left": 974,
+                "top": 68,
+                "width": 416,
+                "height": 74,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                }
+              },
+              "links": [
+                {
+                  "title": "Platform Health",
+                  "url": "/d/kinops-platform-health"
+                }
+              ]
+            },
+            {
+              "name": "led_workloads",
+              "type": "ellipse",
+              "placement": {
+                "left": 988,
+                "top": 84,
+                "width": 10,
+                "height": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_workloads",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 10,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_workloads",
+              "type": "text",
+              "placement": {
+                "left": 1006,
+                "top": 80,
+                "width": 270,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "Cluster Workloads (Pods & Services)"
+                }
+              }
+            },
+            {
+              "name": "st_workloads",
+              "type": "metric-value",
+              "placement": {
+                "left": 1326,
+                "top": 80,
+                "width": 48,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_workloads",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "field": "h_workloads",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "d_workloads",
+              "type": "text",
+              "placement": {
+                "left": 1006,
+                "top": 102,
+                "width": 250,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "East-West & North-South pod traffic"
+                }
+              }
+            },
+            {
+              "name": "l_wl_pods",
+              "type": "text",
+              "placement": {
+                "left": 1006,
+                "top": 120,
+                "width": 75,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Ready Pods"
+                }
+              }
+            },
+            {
+              "name": "v_wl_pods",
+              "type": "metric-value",
+              "placement": {
+                "left": 1084,
+                "top": 120,
+                "width": 56,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#e4e4e7"
+                },
+                "text": {
+                  "field": "p_workloads",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_coredns",
+              "type": "rectangle",
+              "placement": {
+                "left": 974,
+                "top": 154,
+                "width": 416,
+                "height": 72,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#111113"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#27272a"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#111113"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#27272a"
+                  },
+                  "width": 1
+                }
+              },
+              "links": [
+                {
+                  "title": "Filter DNS (:53) Traffic",
+                  "url": "/d/kinops-cilium-network-flows?var-port=53&${__url_time_range}"
+                },
+                {
+                  "title": "Hubble DNS Flows",
+                  "url": "/d/hubble-network-flows-vl?var-port=53"
+                }
+              ]
+            },
+            {
+              "name": "led_coredns",
+              "type": "ellipse",
+              "placement": {
+                "left": 988,
+                "top": 170,
+                "width": 10,
+                "height": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_coredns",
+                  "fixed": "#38bdf8"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 10,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_coredns",
+              "type": "text",
+              "placement": {
+                "left": 1006,
+                "top": 166,
+                "width": 220,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "CoreDNS (:53 UDP/TCP)"
+                }
+              }
+            },
+            {
+              "name": "st_coredns",
+              "type": "metric-value",
+              "placement": {
+                "left": 1326,
+                "top": 166,
+                "width": 48,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_coredns",
+                  "fixed": "#22c55e"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "field": "h_coredns",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "d_coredns",
+              "type": "text",
+              "placement": {
+                "left": 1006,
+                "top": 188,
+                "width": 250,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Service discovery & external FQDN resolution"
+                }
+              }
+            },
+            {
+              "name": "l_dns_pods",
+              "type": "text",
+              "placement": {
+                "left": 1006,
+                "top": 206,
+                "width": 75,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#71717a"
+                },
+                "text": {
+                  "fixed": "Ready Pods"
+                }
+              }
+            },
+            {
+              "name": "v_dns_pods",
+              "type": "metric-value",
+              "placement": {
+                "left": 1084,
+                "top": 206,
+                "width": 56,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#38bdf8"
+                },
+                "text": {
+                  "field": "p_coredns",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "c_drops",
+              "type": "rectangle",
+              "placement": {
+                "left": 974,
+                "top": 238,
+                "width": 416,
+                "height": 74,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "#181013"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "#7f1d1d"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "background": {
+                  "color": {
+                    "fixed": "#181013"
+                  }
+                },
+                "border": {
+                  "color": {
+                    "fixed": "#7f1d1d"
+                  },
+                  "width": 1
+                }
+              },
+              "links": [
+                {
+                  "title": "Filter DROPPED Only",
+                  "url": "/d/kinops-cilium-network-flows?var-verdict=DROPPED&${__url_time_range}"
+                },
+                {
+                  "title": "Inspect Dropped Flows",
+                  "url": "/d/hubble-network-flows-vl?var-verdict=DROPPED"
+                }
+              ]
+            },
+            {
+              "name": "led_drops",
+              "type": "ellipse",
+              "placement": {
+                "left": 988,
+                "top": 254,
+                "width": 10,
+                "height": 10,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_drops_alert",
+                  "fixed": "#ef4444"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "rgba(255,255,255,0.18)"
+                },
+                "width": 1
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "color": {
+                  "fixed": "#e2e8f0"
+                },
+                "size": 10,
+                "text": {
+                  "fixed": ""
+                }
+              }
+            },
+            {
+              "name": "t_drops",
+              "type": "text",
+              "placement": {
+                "left": 1006,
+                "top": 250,
+                "width": 240,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 12,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "fixed": "NetworkPolicy Drops & Denials"
+                }
+              }
+            },
+            {
+              "name": "st_drops",
+              "type": "metric-value",
+              "placement": {
+                "left": 1314,
+                "top": 250,
+                "width": 60,
+                "height": 18,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "field": "h_drops_alert",
+                  "fixed": "#ef4444"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "center",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#fafafa"
+                },
+                "text": {
+                  "field": "h_drops_alert",
+                  "mode": "field"
+                }
+              }
+            },
+            {
+              "name": "d_drops",
+              "type": "text",
+              "placement": {
+                "left": 1006,
+                "top": 272,
+                "width": 260,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#a1a1aa"
+                },
+                "text": {
+                  "fixed": "Cilium eBPF policy enforcement & L3/L4 drops"
+                }
+              }
+            },
+            {
+              "name": "l_drp_rate",
+              "type": "text",
+              "placement": {
+                "left": 1006,
+                "top": 290,
+                "width": 88,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 9,
+                "color": {
+                  "fixed": "#a1a1aa"
+                },
+                "text": {
+                  "fixed": "Drop rate (5m)"
+                }
+              }
+            },
+            {
+              "name": "v_drp_rate",
+              "type": "metric-value",
+              "placement": {
+                "left": 1098,
+                "top": 290,
+                "width": 80,
+                "height": 14,
+                "rotation": 0
+              },
+              "constraint": {
+                "horizontal": "left",
+                "vertical": "top"
+              },
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "valign": "middle",
+                "size": 10,
+                "color": {
+                  "fixed": "#fca5a5"
+                },
+                "text": {
+                  "field": "cilium_drop_rate",
+                  "mode": "field"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#22c55e",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h_network_global"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0.9,
+                      "to": 2,
+                      "result": {
+                        "text": "LIVE",
+                        "color": "#22c55e",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": -1,
+                      "to": 0.89,
+                      "result": {
+                        "text": "DOWN",
+                        "color": "#ef4444",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#ef4444",
+                      "value": null
+                    },
+                    {
+                      "color": "#22c55e",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^h_(traefik|cilium|coredns|workloads)$"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 0.9,
+                      "to": 2,
+                      "result": {
+                        "text": "UP",
+                        "color": "#22c55e",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": -1,
+                      "to": 0.89,
+                      "result": {
+                        "text": "DOWN",
+                        "color": "#ef4444",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#ef4444",
+                      "value": null
+                    },
+                    {
+                      "color": "#22c55e",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "h_drops_alert"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "CLEAN",
+                        "color": "#22c55e",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "ACTIVE",
+                        "color": "#ef4444",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#22c55e",
+                      "value": null
+                    },
+                    {
+                      "color": "#ef4444",
+                      "value": 0.5
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^p_.*"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "traefik_rps"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "unit",
+                "value": "reqps"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "traefik_p95_ms"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cilium_fwd_rate"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 5000
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cilium_drop_rate"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 50
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "type": "barchart",
+      "title": "Top Namespace-to-Namespace Traffic (Forwarded vs Dropped)",
+      "description": "Click any bar to filter the dashboard on that source/destination namespace pair.",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 9,
+        "h": 11
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | format \"<src_ns> -> <dst_ns>\" as pair | stats by (pair, src_ns, dst_ns) count() if (flow.verdict:=\"FORWARDED\") as Forwarded, count() if (flow.verdict:=\"DROPPED\") as Dropped, count() as total | sort by (total desc) | limit 12 | fields pair, src_ns, dst_ns, Forwarded, Dropped, total",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "desc": true,
+                "field": "total"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "src_ns": true,
+              "dst_ns": true,
+              "total": true
+            }
+          }
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "stacking": "normal",
+        "showValue": "auto",
+        "barWidth": 0.72,
+        "xField": "pair",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Forwarded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#22c55e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dropped"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ef4444"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Service-to-Service Flow Explorer (Column Filter + Click Any Cell to Filter Dashboard)",
+      "description": "Filter directly in column headers or click any Src NS, Source, Dst NS, Destination, Port, or Verdict cell to drill down across the entire dashboard.",
+      "gridPos": {
+        "x": 9,
+        "y": 14,
+        "w": 15,
+        "h": 11
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | stats by (src_ns, src_app, dst_ns, dst_app, port, flow.verdict) count() as flows | sort by (flows desc) | limit 50",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "indexByName": {
+              "src_ns": 0,
+              "src_app": 1,
+              "dst_ns": 2,
+              "dst_app": 3,
+              "port": 4,
+              "flow.verdict": 5,
+              "Value": 6
+            },
+            "renameByName": {
+              "src_ns": "Src NS",
+              "src_app": "Source",
+              "dst_ns": "Dst NS",
+              "dst_app": "Destination",
+              "port": "Port",
+              "flow.verdict": "Verdict",
+              "Value": "Flows"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Src NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 104
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "#0c4a6e",
+                        "index": 0
+                      },
+                      "kube-apiserver": {
+                        "color": "#4c1d95",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Source NS = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=${__value.raw:percentencode}&${destination_namespace:queryparam}&${workload:queryparam}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 128
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Workload = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?var-workload=${__value.raw:percentencode}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dst NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 104
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "#0c4a6e",
+                        "index": 0
+                      },
+                      "kube-apiserver": {
+                        "color": "#4c1d95",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Dest NS = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?${source_namespace:queryparam}&var-destination_namespace=${__value.raw:percentencode}&${workload:queryparam}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Destination"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 142
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Workload = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?var-workload=${__value.raw:percentencode}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Port"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 104
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Port = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?${source_namespace:queryparam}&${destination_namespace:queryparam}&${workload:queryparam}&var-port=${__value.raw:percentencode}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 112
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Verdict = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?${source_namespace:queryparam}&${destination_namespace:queryparam}&${workload:queryparam}&${port:queryparam}&var-verdict=${__value.raw:percentencode}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "FORWARDED": {
+                        "color": "#15803d",
+                        "index": 0
+                      },
+                      "DROPPED": {
+                        "color": "#b91c1c",
+                        "index": 1
+                      },
+                      "ERROR": {
+                        "color": "#b45309",
+                        "index": 2
+                      },
+                      "AUDIT": {
+                        "color": "#0369a1",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Flows"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 118
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "gradient",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#38bdf8"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Flows Over Time by Verdict",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | stats by (flow.verdict) count() as flows",
+          "queryType": "statsRange",
+          "legendFormat": "{{flow.verdict}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 18,
+            "lineWidth": 2
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "FORWARDED"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#22c55e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DROPPED"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ef4444"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 31,
+      "type": "bargauge",
+      "title": "Drop Reasons Breakdown",
+      "gridPos": {
+        "x": 8,
+        "y": 25,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.verdict:=\"DROPPED\" AND flow.drop_reason_desc:* | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | stats by (flow.drop_reason_desc) count() as drops | sort by (drops desc) | limit 10",
+          "queryType": "stats",
+          "legendFormat": "{{flow.drop_reason_desc}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "titleSize": 13,
+          "valueSize": 16
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#ef4444"
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Cilium Datapath Drops by Reason (pkt/s)",
+      "gridPos": {
+        "x": 16,
+        "y": 25,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (reason) (rate(cilium_drop_count_total[5m]))",
+          "legendFormat": "{{reason}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
+          "unit": "pps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 40,
+      "type": "timeseries",
+      "title": "Traefik Ingress Traffic by Service (RPS)",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "topk(10, sum by (exported_service) (rate(traefik_service_requests_total[5m])))",
+          "legendFormat": "{{exported_service}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "lineWidth": 2
+          },
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "Traefik HTTP Latency (p50 / p95 / p99)",
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "p50",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "p95",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "p99",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 50,
+      "type": "table",
+      "title": "Top Policy Drops (Filterable + Click Cell to Filter)",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.verdict:=\"DROPPED\" | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | stats by (src_ns, src_app, dst_ns, dst_app, port, flow.drop_reason_desc) count() as drops | sort by (drops desc) | limit 30",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "indexByName": {
+              "src_ns": 0,
+              "src_app": 1,
+              "dst_ns": 2,
+              "dst_app": 3,
+              "port": 4,
+              "flow.drop_reason_desc": 5,
+              "Value": 6
+            },
+            "renameByName": {
+              "src_ns": "Src NS",
+              "src_app": "Source",
+              "dst_ns": "Dst NS",
+              "dst_app": "Destination",
+              "port": "Port",
+              "flow.drop_reason_desc": "Reason",
+              "Value": "Drops"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Src NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 74
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "#0c4a6e",
+                        "index": 0
+                      },
+                      "kube-apiserver": {
+                        "color": "#4c1d95",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Source NS = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=${__value.raw:percentencode}&${destination_namespace:queryparam}&${workload:queryparam}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 92
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Workload = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?var-workload=${__value.raw:percentencode}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dst NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 78
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "#0c4a6e",
+                        "index": 0
+                      },
+                      "kube-apiserver": {
+                        "color": "#4c1d95",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Dest NS = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?${source_namespace:queryparam}&var-destination_namespace=${__value.raw:percentencode}&${workload:queryparam}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Destination"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Workload = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?var-workload=${__value.raw:percentencode}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Port"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 84
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Port = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?${source_namespace:queryparam}&${destination_namespace:queryparam}&${workload:queryparam}&var-port=${__value.raw:percentencode}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reason"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 154
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#991b1b"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "POLICY_DENIED": {
+                        "color": "#b91c1c",
+                        "index": 0
+                      },
+                      "STALE_OR_UNROUTABLE_IP": {
+                        "color": "#c2410c",
+                        "index": 1
+                      },
+                      "CT_UNKNOWN_L4_PROTOCOL": {
+                        "color": "#b45309",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Drops"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 72
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#fbbf24",
+                      "value": null
+                    },
+                    {
+                      "color": "#f87171",
+                      "value": 20
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 51,
+      "type": "table",
+      "title": "Top DNS Queries & External FQDN Egress (Filterable + Click Cell to Filter)",
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "${DS_VICTORIALOGS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "${DS_VICTORIALOGS}"
+          },
+          "editorMode": "code",
+          "expr": "kubernetes.pod_namespace:in(\"kube-system\",\"cilium\") AND kubernetes.container_name:=\"cilium-agent\" AND flow.verdict:* AND flow.verdict:in($verdict) AND kubernetes.pod_node_name:in($node) AND flow.l7.dns.query:* | format \"<flow.source.namespace>\" as src_ns | format if (src_ns:=\"\" AND flow.source.identity:*) \"id:<flow.source.identity>\" as src_ns | format if (src_ns:=\"\") \"unknown\" as src_ns | format if (src_ns:=\"id:1\") \"host\" as src_ns | format if (src_ns:=\"id:2\") \"world\" as src_ns | format if (src_ns:=\"id:4\") \"health\" as src_ns | format if (src_ns:=\"id:5\") \"init\" as src_ns | format if (src_ns:=\"id:6\") \"remote-node\" as src_ns | format if (src_ns:=\"id:7\") \"kube-apiserver\" as src_ns | format if (src_ns:=\"id:8\") \"ingress\" as src_ns | format \"<flow.destination.namespace>\" as dst_ns | format if (dst_ns:=\"\" AND flow.destination.identity:*) \"id:<flow.destination.identity>\" as dst_ns | format if (dst_ns:=\"\") \"unknown\" as dst_ns | format if (dst_ns:=\"id:1\") \"host\" as dst_ns | format if (dst_ns:=\"id:2\") \"world\" as dst_ns | format if (dst_ns:=\"id:4\") \"health\" as dst_ns | format if (dst_ns:=\"id:5\") \"init\" as dst_ns | format if (dst_ns:=\"id:6\") \"remote-node\" as dst_ns | format if (dst_ns:=\"id:7\") \"kube-apiserver\" as dst_ns | format if (dst_ns:=\"id:8\") \"ingress\" as dst_ns | filter src_ns:in($source_namespace) AND dst_ns:in($destination_namespace) | extract_regexp '\"name\":\"(?P<src_app>[^\"]+)\"' from flow.source.workloads | format if (src_app:=\"\" AND flow.source.pod_name:*) \"<flow.source.pod_name>\" as src_app | format if (src_app:=\"\") \"<src_ns>\" as src_app | extract_regexp '\"name\":\"(?P<dst_app>[^\"]+)\"' from flow.destination.workloads | format if (dst_app:=\"\" AND flow.destination.pod_name:*) \"<flow.destination.pod_name>\" as dst_app | format if (dst_app:=\"\") \"<dst_ns>\" as dst_app | format if (flow.l4.TCP.destination_port:*) \"TCP/<flow.l4.TCP.destination_port>\" as p_tcp | format if (flow.l4.UDP.destination_port:*) \"UDP/<flow.l4.UDP.destination_port>\" as p_udp | format \"<p_tcp><p_udp>\" as port | format if (port:=\"\") \"other\" as port | filter (src_app:~\"$workload\" OR dst_app:~\"$workload\") AND port:~\"$port\" | stats by (src_ns, src_app, flow.l7.dns.query, flow.verdict) count() as queries | sort by (queries desc) | limit 30",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true
+            },
+            "indexByName": {
+              "src_ns": 0,
+              "src_app": 1,
+              "flow.l7.dns.query": 2,
+              "flow.verdict": 3,
+              "Value": 4
+            },
+            "renameByName": {
+              "src_ns": "Src NS",
+              "src_app": "Workload",
+              "flow.l7.dns.query": "DNS Query / FQDN",
+              "flow.verdict": "Verdict",
+              "Value": "Queries"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Src NS"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 98
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "world": {
+                        "color": "#0c4a6e",
+                        "index": 0
+                      },
+                      "kube-apiserver": {
+                        "color": "#4c1d95",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Source NS = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=${__value.raw:percentencode}&${destination_namespace:queryparam}&${workload:queryparam}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Workload"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 122
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Workload = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?var-workload=${__value.raw:percentencode}&${port:queryparam}&${verdict:queryparam}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DNS Query / FQDN"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 262
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 112
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Filter Verdict = ${__value.raw}",
+                    "url": "/d/kinops-cilium-network-flows?${source_namespace:queryparam}&${destination_namespace:queryparam}&${workload:queryparam}&${port:queryparam}&var-verdict=${__value.raw:percentencode}&${node:queryparam}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Reset Filters",
+                    "url": "/d/kinops-cilium-network-flows?var-source_namespace=All&var-destination_namespace=All&var-workload=.*&var-port=.*&var-node=All&var-verdict=All&${__url_time_range}"
+                  }
+                ]
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "FORWARDED": {
+                        "color": "#15803d",
+                        "index": 0
+                      },
+                      "DROPPED": {
+                        "color": "#b91c1c",
+                        "index": 1
+                      },
+                      "ERROR": {
+                        "color": "#b45309",
+                        "index": 2
+                      },
+                      "AUDIT": {
+                        "color": "#0369a1",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Queries"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 86
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Requires Cilium L7 DNS visibility policy (toFQDNs or DNS rules) to populate flow.l7.dns.query. Filter in column headers or click any cell to filter the dashboard."
+    }
+  ],
+  "description": "Live Cilium eBPF dataplane path, interactive service-to-service Hubble flow explorer, Traefik ingress metrics, NetworkPolicy drops, and DNS/FQDN egress."
+}

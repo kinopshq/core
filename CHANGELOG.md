@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.10](https://github.com/kinopshq/core/compare/v0.5.9...v0.5.10) (2026-12-12)
+
+
+### Features
+
+* **monitoring:** add Kinops Core platform health Grafana Canvas dashboard ([#189](https://github.com/kinopshq/core/issues/189)) ([71a8f68](https://github.com/kinopshq/core/commit/71a8f68599e326a57934c7869897e8d561b3554a))
+
 ## [0.5.9](https://github.com/kinopshq/core/compare/v0.5.8...v0.5.9) (2026-12-11)
 
 

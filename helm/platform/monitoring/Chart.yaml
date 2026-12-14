@@ -16,11 +16,11 @@ dependencies:
   - name: victoria-logs-single
     repository: https://victoriametrics.github.io/helm-charts/
     condition: victoria-logs-single.enabled
-    version: 0.13.14
+    version: 0.13.15
   - name: victoria-logs-collector
     repository: https://victoriametrics.github.io/helm-charts/
     condition: victoria-logs-collector.enabled
-    version: 0.3.10
+    version: 0.3.11
   # Daily VictoriaMetrics backup (vmbackup CronJob). Schema: https://github.com/kinopshq/helm-charts/tree/main/charts/app-template
   - name: app-template
     repository: oci://ghcr.io/kinopshq/charts

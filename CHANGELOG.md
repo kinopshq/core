@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.11](https://github.com/kinopshq/core/compare/v0.5.10...v0.5.11) (2026-12-16)
+
+
+### Dependencies
+
+* **argocd:** update helm release argo-cd to v10.20.12 ([#199](https://github.com/kinopshq/core/issues/199)) ([0cb0faf](https://github.com/kinopshq/core/commit/0cb0faf3d4af991ca0efaf6d38376ec284b9d39a))
+* **cloudnative-pg:** update helm release cloudnative-pg to v0.30.0 ([#194](https://github.com/kinopshq/core/issues/194)) ([df01755](https://github.com/kinopshq/core/commit/df017551454fefcd7697fba879019fa621f40fe1))
+* **infisical:** update helm release infisical-standalone to v1.12.16 ([#192](https://github.com/kinopshq/core/issues/192)) ([b616b7c](https://github.com/kinopshq/core/commit/b616b7c1882906fe6496a81d67c84d0cbd7fbbf9))
+* **monitoring:** update helm release kube-prometheus-stack to v96 ([#196](https://github.com/kinopshq/core/issues/196)) ([91f7b7a](https://github.com/kinopshq/core/commit/91f7b7a8277bd253f74682e1daa57a38bd9bde1d))
+* **monitoring:** update monitoring (platform) ([#193](https://github.com/kinopshq/core/issues/193)) ([b374501](https://github.com/kinopshq/core/commit/b374501dbeba589cb857062f7c62c06219112fd9))
+* **traefik:** update helm release traefik to v43.3.0 ([#195](https://github.com/kinopshq/core/issues/195)) ([1ea929d](https://github.com/kinopshq/core/commit/1ea929d8e050abea9f257cc8ec86d6a4022fe9de))
+
 ## [0.5.10](https://github.com/kinopshq/core/compare/v0.5.9...v0.5.10) (2026-12-12)
 
 

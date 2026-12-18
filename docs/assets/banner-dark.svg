@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" fill="none" role="img" aria-label="Kinops Core: Open source GitOps platform for Kubernetes">
+  <defs>
+    <clipPath id="frame-dark">
+      <rect x="0.5" y="0.5" width="1199" height="259" rx="14"/>
+    </clipPath>
+    <pattern id="dots-dark" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.15" fill="#262A2E"/>
+    </pattern>
+    <radialGradient id="dot-mask-grad-dark" cx="74%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="68%" stop-color="#FFFFFF" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="dot-mask-dark">
+      <rect width="1200" height="260" fill="url(#dot-mask-grad-dark)"/>
+    </mask>
+    <radialGradient id="glow-mint-dark" cx="72%" cy="32%" r="40%">
+      <stop offset="0%" stop-color="#8BDDB0" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#8BDDB0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-cyan-dark" cx="82%" cy="76%" r="36%">
+      <stop offset="0%" stop-color="#7DD8E6" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#7DD8E6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bg-grad-dark" x1="0" y1="0" x2="1200" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F1112"/>
+      <stop offset="100%" stop-color="#121416"/>
+    </linearGradient>
+    <linearGradient id="top-accent-dark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8BDDB0" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#8BDDB0" stop-opacity="0.85"/>
+      <stop offset="52%" stop-color="#7DD8E6" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#7DD8E6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="iso-top-dark" x1="753" y1="34" x2="977" y2="130" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2A24"/>
+      <stop offset="100%" stop-color="#162023"/>
+    </linearGradient>
+    <linearGradient id="iso-top-stroke-dark" x1="753" y1="82" x2="977" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8BDDB0"/>
+      <stop offset="100%" stop-color="#7DD8E6"/>
+    </linearGradient>
+    <linearGradient id="iso-mid-dark" x1="753" y1="86" x2="977" y2="182" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A1D22"/>
+      <stop offset="100%" stop-color="#14171B"/>
+    </linearGradient>
+    <linearGradient id="iso-bot-dark" x1="753" y1="138" x2="977" y2="234" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141619"/>
+      <stop offset="100%" stop-color="#101214"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#frame-dark)">
+    <!-- Base canvas -->
+    <rect width="1200" height="260" fill="url(#bg-grad-dark)"/>
+    <!-- Subtle ambient glows -->
+    <rect width="1200" height="260" fill="url(#glow-mint-dark)"/>
+    <rect width="1200" height="260" fill="url(#glow-cyan-dark)"/>
+    <!-- Masked architectural dot grid -->
+    <rect width="1200" height="260" fill="url(#dots-dark)" mask="url(#dot-mask-dark)"/>
+    <!-- Hairline top accent bar -->
+    <rect x="0" y="0" width="1200" height="2" fill="url(#top-accent-dark)"/>
+
+    <!-- Left identity block -->
+    <g>
+      <!-- Kinops mark + wordmark + eyebrow -->
+      <g transform="translate(56, 36)">
+        <rect width="30" height="30" rx="7" fill="#17181C" stroke="#2E3237" stroke-width="1"/>
+        <g transform="translate(3, 3) scale(0.75)">
+          <path d="M16 25.5 4 19.5l3-1.5 9 4.5 9-4.5 3 1.5z" fill="#F2F4F5" opacity="0.30"/>
+          <path d="M16 21.5 4 15.5l3-1.5 9 4.5 9-4.5 3 1.5z" fill="#F2F4F5" opacity="0.55"/>
+          <path d="M16 4 28 10 16 16 4 10z" fill="#F2F4F5"/>
+        </g>
+        <text x="41" y="21" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="600" letter-spacing="-0.4" fill="#F2F4F5">kin<tspan fill="#868A8D" font-weight="500">ops</tspan></text>
+        <line x1="112" y1="6" x2="112" y2="24" stroke="#33373B" stroke-width="1"/>
+        <rect x="126" y="12" width="7" height="7" rx="1.8" fill="#3DBE7A"/>
+        <text x="142" y="19.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="500" letter-spacing="1.4" fill="#A2A6A9">OPEN SOURCE</text>
+      </g>
+
+      <!-- Main title -->
+      <text x="56" y="132" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif" font-size="58" font-weight="600" letter-spacing="-2.2" fill="#F2F4F5">Core</text>
+
+      <!-- Subtle GitOps pill aligned with title baseline -->
+      <g transform="translate(198, 98)">
+        <rect width="106" height="26" rx="13" fill="#102419" stroke="#24392E" stroke-width="1"/>
+        <text x="53" y="17" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="500" letter-spacing="0.4" fill="#8BDDB0">Apache-2.0</text>
+      </g>
+
+      <!-- Subtitle -->
+      <text x="56" y="168" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="400" letter-spacing="-0.2" fill="#A2A6A9">Open source GitOps platform for Kubernetes</text>
+
+      <!-- Stack chips -->
+    <g transform="translate(56, 194)">
+      <rect width="92" height="30" rx="7" fill="#15171A" stroke="#2A2E33" stroke-width="1"/>
+      <rect x="11" y="12" width="6" height="6" rx="1.5" fill="#3DBE7A"/>
+      <text x="24" y="19.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500" fill="#D0D4D7">ArgoCD</text>
+    </g>
+    <g transform="translate(158, 194)">
+      <rect width="142" height="30" rx="7" fill="#15171A" stroke="#2A2E33" stroke-width="1"/>
+      <rect x="11" y="12" width="6" height="6" rx="1.5" fill="#7DD8E6"/>
+      <text x="24" y="19.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500" fill="#D0D4D7">Envoy Gateway</text>
+    </g>
+    <g transform="translate(310, 194)">
+      <rect width="82" height="30" rx="7" fill="#15171A" stroke="#2A2E33" stroke-width="1"/>
+      <rect x="11" y="12" width="6" height="6" rx="1.5" fill="#4FD1C5"/>
+      <text x="24" y="19.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500" fill="#D0D4D7">Cilium</text>
+    </g>
+    <g transform="translate(402, 194)">
+      <rect width="114" height="30" rx="7" fill="#15171A" stroke="#2A2E33" stroke-width="1"/>
+      <rect x="11" y="12" width="6" height="6" rx="1.5" fill="#8BDDB0"/>
+      <text x="24" y="19.5" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500" fill="#D0D4D7">Monitoring</text>
+    </g>
+    </g>
+
+    <!-- Right architectural isometric stack (echoes the 3-layer Kinops mark) -->
+    <g>
+      <!-- Subtle vertical sync spine connecting the 3 planes -->
+      <line x1="865" y1="82" x2="865" y2="234" stroke="#33373B" stroke-width="1" stroke-dasharray="2 3" opacity="0.65"/>
+
+      <!-- Layer 3: Bottom cluster plane -->
+      <path d="M753 186 L865 234 L865 243 L753 195 Z" fill="#101214" stroke="#2A2E33" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M865 234 L977 186 L977 195 L865 243 Z" fill="#141619" stroke="#2A2E33" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M865 138 L977 186 L865 234 L753 186 Z" fill="url(#iso-bot-dark)" stroke="#2A2E33" stroke-width="1" stroke-linejoin="round"/>
+
+      <!-- Layer 2: Middle routing / ingress plane -->
+      <path d="M753 134 L865 182 L865 191 L753 143 Z" fill="#14171B" stroke="#3B4046" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M865 182 L977 134 L977 143 L865 191 Z" fill="#1A1D22" stroke="#3B4046" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M865 86 L977 134 L865 182 L753 134 Z" fill="url(#iso-mid-dark)" stroke="#3B4046" stroke-width="1" stroke-linejoin="round"/>
+
+      <!-- Layer 1: Top GitOps control plane (highlighted) -->
+      <path d="M753 82 L865 130 L865 139 L753 91 Z" fill="#162023" stroke="#8BDDB0" stroke-width="1" stroke-opacity="0.65" stroke-linejoin="round"/>
+      <path d="M865 130 L977 82 L977 91 L865 139 Z" fill="#1E2A24" stroke="#8BDDB0" stroke-width="1" stroke-opacity="0.65" stroke-linejoin="round"/>
+      <path d="M865 34 L977 82 L865 130 L753 82 Z" fill="url(#iso-top-dark)" stroke="url(#iso-top-stroke-dark)" stroke-width="1.35" stroke-linejoin="round"/>
+
+      <!-- Fine isometric grid inside top plane -->
+      <g stroke="#8BDDB0" stroke-opacity="0.16" stroke-width="1">
+      <line x1="781.0" y1="70.0" x2="893.0" y2="118.0" />
+      <line x1="949.0" y1="70.0" x2="837.0" y2="118.0" />
+      <line x1="809.0" y1="58.0" x2="921.0" y2="106.0" />
+      <line x1="921.0" y1="58.0" x2="809.0" y2="106.0" />
+      <line x1="837.0" y1="46.0" x2="949.0" y2="94.0" />
+      <line x1="893.0" y1="46.0" x2="781.0" y2="94.0" />
+      </g>
+
+      <!-- Center sync node on top plane -->
+      <path d="M865 75 L881 82 L865 89 L849 82 Z" fill="#3DBE7A" fill-opacity="0.22" stroke="#8BDDB0" stroke-width="1.2"/>
+      <circle cx="865" cy="82" r="2.6" fill="#3DBE7A"/>
+
+      <!-- Right callout labels -->
+    <g>
+      <line x1="983" y1="82" x2="1014" y2="82" stroke="#34393E" stroke-width="1" stroke-dasharray="2 3"/>
+      <rect x="980" y="79.5" width="5" height="5" rx="1.2" fill="#3DBE7A"/>
+      <text x="1024" y="80" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="1.2" fill="#F2F4F5">GITOPS</text>
+      <text x="1024" y="95" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="400" fill="#868A8D">ArgoCD</text>
+    </g>
+    <g>
+      <line x1="983" y1="134" x2="1014" y2="134" stroke="#34393E" stroke-width="1" stroke-dasharray="2 3"/>
+      <rect x="980" y="131.5" width="5" height="5" rx="1.2" fill="#7DD8E6"/>
+      <text x="1024" y="132" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="1.2" fill="#F2F4F5">INGRESS</text>
+      <text x="1024" y="147" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="400" fill="#868A8D">Envoy + Cilium</text>
+    </g>
+    <g>
+      <line x1="983" y1="186" x2="1014" y2="186" stroke="#34393E" stroke-width="1" stroke-dasharray="2 3"/>
+      <rect x="980" y="183.5" width="5" height="5" rx="1.2" fill="#A2A6A9"/>
+      <text x="1024" y="184" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="1.2" fill="#F2F4F5">CLUSTER</text>
+      <text x="1024" y="199" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="400" fill="#868A8D">Kubernetes</text>
+    </g>
+    </g>
+  </g>
+
+  <!-- Outer hairline border -->
+  <rect x="0.5" y="0.5" width="1199" height="259" rx="14" stroke="#24272A" stroke-width="1"/>
+</svg>

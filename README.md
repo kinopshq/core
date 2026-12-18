@@ -1,4 +1,10 @@
-# kinops Community
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
+  <img alt="Core" src="docs/assets/banner-dark.svg" width="100%">
+</picture>
+
+# Core
 
 A free, open source GitOps platform for Kubernetes, installed in one command.
 Everything lives in your Git repo and ArgoCD applies it.

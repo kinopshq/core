@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="180" viewBox="0 0 480 180" fill="none" role="img" aria-label="Kinops Core">
+  <defs>
+    <!-- Clip paths for top grid and inter-layer shadows (zero blur overflow outside plates) -->
+    <clipPath id="cm-light-clip-l1">
+      <path d="M92.00 14.00 L172.00 47.50 L92.00 81.00 L12.00 47.50 Z"/>
+    </clipPath>
+    <clipPath id="cm-light-clip-l2">
+      <path d="M92.00 52.00 L172.00 85.50 L92.00 119.00 L12.00 85.50 Z"/>
+    </clipPath>
+    <clipPath id="cm-light-clip-l3">
+      <path d="M92.00 90.00 L172.00 123.50 L92.00 157.00 L12.00 123.50 Z"/>
+    </clipPath>
+
+    <!-- Soft Gaussian blur filters strictly clipped inside lower plates -->
+    <filter id="cm-light-shadow-cast" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6.5"/>
+    </filter>
+
+    <!-- Layer 3 (Bottom - Ceramic Light Slate, crisp on #ffffff) -->
+    <linearGradient id="cm-light-l3-top" x1="12.0" y1="90.0" x2="172.0" y2="157.0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EEF2F7"/>
+      <stop offset="55%" stop-color="#E4EAF2"/>
+      <stop offset="100%" stop-color="#DAE2EC"/>
+    </linearGradient>
+    <linearGradient id="cm-light-l3-left" x1="12.0" y1="123.5" x2="92.0" y2="165.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CFD9E6"/>
+      <stop offset="100%" stop-color="#BFCEDD"/>
+    </linearGradient>
+    <linearGradient id="cm-light-l3-right" x1="92.0" y1="165.5" x2="172.0" y2="123.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B6C4D6"/>
+      <stop offset="100%" stop-color="#A7B7CC"/>
+    </linearGradient>
+
+    <!-- Layer 2 (Middle - Satin Porcelain) -->
+    <linearGradient id="cm-light-l2-top" x1="12.0" y1="52.0" x2="172.0" y2="119.0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBFCFE"/>
+      <stop offset="55%" stop-color="#EFF3F8"/>
+      <stop offset="100%" stop-color="#E5ECF4"/>
+    </linearGradient>
+    <linearGradient id="cm-light-l2-left" x1="12.0" y1="85.5" x2="92.0" y2="127.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C8D4E3"/>
+      <stop offset="100%" stop-color="#B7C6D9"/>
+    </linearGradient>
+    <linearGradient id="cm-light-l2-right" x1="92.0" y1="127.5" x2="172.0" y2="85.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#AEBFD2"/>
+      <stop offset="100%" stop-color="#9EB1C7"/>
+    </linearGradient>
+
+    <!-- Layer 1 (Top - Architectural Emerald Optical Glass) -->
+    <linearGradient id="cm-light-l1-top" x1="12.0" y1="14.0" x2="172.0" y2="81.0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ECFDF5"/>
+      <stop offset="55%" stop-color="#DCF8EC"/>
+      <stop offset="100%" stop-color="#CBF3E2"/>
+    </linearGradient>
+    <linearGradient id="cm-light-l1-sheen" x1="20.0" y1="14.0" x2="124.0" y2="72.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78"/>
+      <stop offset="48%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cm-light-l1-left" x1="12.0" y1="47.5" x2="92.0" y2="89.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8DE4C3"/>
+      <stop offset="100%" stop-color="#69D5AC"/>
+    </linearGradient>
+    <linearGradient id="cm-light-l1-right" x1="92.0" y1="89.5" x2="172.0" y2="47.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#52C39A"/>
+      <stop offset="100%" stop-color="#3DB087"/>
+    </linearGradient>
+    <linearGradient id="cm-light-l1-stroke" x1="12.0" y1="47.5" x2="172.0" y2="47.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="50%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="cm-light-spec-white" x1="12.0" y1="0" x2="172.0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Left: Machined 3-Layer Isometric Stack -->
+  <g id="isometric-stack-light">
+    <!-- Layer 3: Ceramic Light Slate Base -->
+    <g id="layer-3-light">
+      <path d="M12.00 123.50 L92.00 157.00 L92.00 165.50 L12.00 132.00 Z" fill="url(#cm-light-l3-left)" stroke="#A4B4C7" stroke-width="1.25" stroke-linejoin="round"/>
+      <path d="M92.00 157.00 L172.00 123.50 L172.00 132.00 L92.00 165.50 Z" fill="url(#cm-light-l3-right)" stroke="#92A3B8" stroke-width="1.25" stroke-linejoin="round"/>
+      <path d="M92.00 90.00 L172.00 123.50 L92.00 157.00 L12.00 123.50 Z" fill="url(#cm-light-l3-top)" stroke="#AAB9CC" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M92.00 95.86 L158.00 123.50 L92.00 151.14 L26.00 123.50 Z" stroke="#0F172A" stroke-opacity="0.055" stroke-width="1"/>
+      <g clip-path="url(#cm-light-clip-l3)">
+        <path d="M92.00 90.69 L160.80 119.50 L92.00 148.31 L23.20 119.50 Z" fill="#0F172A" fill-opacity="0.16" filter="url(#cm-light-shadow-cast)"/>
+      </g>
+      <path d="M13.60 123.50 L92.00 156.33 L170.40 123.50" stroke="url(#cm-light-spec-white)" stroke-width="1.25" stroke-linejoin="round"/>
+      <line x1="92.00" y1="157.00" x2="92.00" y2="165.50" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="1.15"/>
+    </g>
+
+    <!-- Layer 2: Satin Porcelain Middle -->
+    <g id="layer-2-light">
+      <path d="M12.00 85.50 L92.00 119.00 L92.00 127.50 L12.00 94.00 Z" fill="url(#cm-light-l2-left)" stroke="#97A8BC" stroke-width="1.25" stroke-linejoin="round"/>
+      <path d="M92.00 119.00 L172.00 85.50 L172.00 94.00 L92.00 127.50 Z" fill="url(#cm-light-l2-right)" stroke="#8699B0" stroke-width="1.25" stroke-linejoin="round"/>
+      <path d="M92.00 52.00 L172.00 85.50 L92.00 119.00 L12.00 85.50 Z" fill="url(#cm-light-l2-top)" stroke="#9EB0C5" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M92.00 57.86 L158.00 85.50 L92.00 113.14 L26.00 85.50 Z" stroke="#0F172A" stroke-opacity="0.055" stroke-width="1"/>
+      <g clip-path="url(#cm-light-clip-l2)">
+        <path d="M92.00 53.69 L160.80 82.50 L92.00 111.31 L23.20 82.50 Z" fill="#0F172A" fill-opacity="0.17" filter="url(#cm-light-shadow-cast)"/>
+      </g>
+      <path d="M13.60 85.50 L92.00 118.33 L170.40 85.50" stroke="url(#cm-light-spec-white)" stroke-width="1.35" stroke-linejoin="round"/>
+      <line x1="92.00" y1="119.00" x2="92.00" y2="127.50" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="1.15"/>
+    </g>
+
+    <!-- Layer 1: Architectural Emerald Optical Glass Top -->
+    <g id="layer-1-light">
+      <path d="M12.00 47.50 L92.00 81.00 L92.00 89.50 L12.00 56.00 Z" fill="url(#cm-light-l1-left)" stroke="#059669" stroke-opacity="0.68" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M92.00 81.00 L172.00 47.50 L172.00 56.00 L92.00 89.50 Z" fill="url(#cm-light-l1-right)" stroke="#047857" stroke-opacity="0.68" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M92.00 14.00 L172.00 47.50 L92.00 81.00 L12.00 47.50 Z" fill="url(#cm-light-l1-top)"/>
+      <path d="M92.00 14.00 L172.00 47.50 L92.00 81.00 L12.00 47.50 Z" fill="url(#cm-light-l1-sheen)"/>
+      <g clip-path="url(#cm-light-clip-l1)" stroke="#059669" stroke-opacity="0.22" stroke-width="1.05">
+          <line x1="72.00" y1="22.38" x2="152.00" y2="55.88"/>
+          <line x1="112.00" y1="22.38" x2="32.00" y2="55.88"/>
+          <line x1="52.00" y1="30.75" x2="132.00" y2="64.25"/>
+          <line x1="132.00" y1="30.75" x2="52.00" y2="64.25"/>
+          <line x1="32.00" y1="39.12" x2="112.00" y2="72.62"/>
+          <line x1="152.00" y1="39.12" x2="72.00" y2="72.62"/>
+      </g>
+      <path d="M92.00 14.00 L172.00 47.50 L92.00 81.00 L12.00 47.50 Z" stroke="url(#cm-light-l1-stroke)" stroke-width="1.55" stroke-linejoin="round"/>
+      <path d="M14.00 47.50 L92.00 80.16 L170.00 47.50" stroke="url(#cm-light-spec-white)" stroke-width="1.2" stroke-linejoin="round"/>
+      <line x1="92.00" y1="81.00" x2="92.00" y2="89.50" stroke="#ECFDF5" stroke-opacity="0.80" stroke-width="1.15"/>
+      <!-- Machined central sync diamond -->
+      <path d="M92.00 40.60 L108.50 47.50 L92.00 54.40 L75.50 47.50 Z" fill="#10B981" fill-opacity="0.22" stroke="#059669" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M92.00 44.30 L99.60 47.50 L92.00 50.70 L84.40 47.50 Z" fill="#059669"/>
+      <circle cx="92.00" cy="47.50" r="1.4" fill="#ECFDF5"/>
+    </g>
+  </g>
+
+  <!-- Right: Authoritative Typography (100% vectorized Inter paths) -->
+  <g id="typography-light">
+    <g id="kinops-eyebrow-light">
+      <path d="M211.46 43.36 L211.46 39.21 L212 39.21 L217.31 33.26 L221.33 33.26 L214.82 40.52 L214.11 40.52 L211.46 43.36 Z M208.32 48 L208.32 28.36 L211.75 28.36 L211.75 48 L208.32 48 Z M217.56 48 L212.74 41.29 L215.06 38.86 L221.67 48 L217.56 48 Z M223.24 48 L223.24 33.26 L226.67 33.26 L226.67 48 L223.24 48 Z M224.96 31.18 Q224.14 31.18 223.55 30.62 Q222.96 30.07 222.96 29.31 Q222.96 28.51 223.55 27.97 Q224.14 27.42 224.96 27.42 Q225.79 27.42 226.37 27.97 Q226.96 28.51 226.96 29.29 Q226.96 30.07 226.37 30.62 Q225.79 31.18 224.96 31.18 Z M233.29 39.36 L233.29 48 L229.86 48 L229.86 33.26 L233.1 33.26 L233.15 36.9 L232.88 36.9 Q233.5 34.99 234.7 34.03 Q235.9 33.08 237.7 33.08 Q239.22 33.08 240.35 33.72 Q241.49 34.37 242.11 35.61 Q242.74 36.85 242.74 38.63 L242.74 48 L239.31 48 L239.31 39.15 Q239.31 37.68 238.55 36.83 Q237.78 35.99 236.44 35.99 Q235.53 35.99 234.81 36.39 Q234.1 36.78 233.69 37.54 Q233.29 38.3 233.29 39.36 Z" fill="#27272A"/>
+      <path d="M252.45 48.3 Q250.39 48.3 248.84 47.35 Q247.29 46.4 246.43 44.69 Q245.57 42.98 245.57 40.71 Q245.57 38.42 246.43 36.7 Q247.29 34.97 248.84 34.03 Q250.39 33.08 252.45 33.08 Q254.54 33.08 256.09 34.03 Q257.64 34.97 258.49 36.7 Q259.35 38.42 259.35 40.71 Q259.35 42.98 258.49 44.69 Q257.64 46.4 256.09 47.35 Q254.54 48.3 252.45 48.3 Z M252.45 45.85 Q253.8 45.85 254.68 45.15 Q255.55 44.44 255.98 43.27 Q256.41 42.11 256.41 40.71 Q256.41 39.3 255.98 38.12 Q255.55 36.94 254.68 36.23 Q253.8 35.53 252.45 35.53 Q251.12 35.53 250.25 36.23 Q249.38 36.94 248.95 38.11 Q248.53 39.29 248.53 40.71 Q248.53 42.11 248.95 43.27 Q249.38 44.44 250.25 45.15 Q251.12 45.85 252.45 45.85 Z M262.12 53.51 L262.12 33.26 L264.94 33.26 L264.94 35.66 L265.18 35.66 Q265.44 35.2 265.91 34.59 Q266.38 33.99 267.21 33.53 Q268.05 33.08 269.43 33.08 Q271.2 33.08 272.59 33.97 Q273.98 34.87 274.79 36.57 Q275.59 38.27 275.59 40.67 Q275.59 43.04 274.8 44.75 Q274.01 46.46 272.62 47.37 Q271.23 48.29 269.43 48.29 Q268.1 48.29 267.25 47.84 Q266.4 47.38 265.92 46.77 Q265.44 46.17 265.18 45.69 L265.02 45.69 L265.02 53.51 L262.12 53.51 Z M268.79 45.82 Q270.05 45.82 270.91 45.14 Q271.77 44.45 272.2 43.28 Q272.62 42.11 272.62 40.64 Q272.62 39.19 272.2 38.04 Q271.77 36.89 270.92 36.21 Q270.07 35.54 268.79 35.54 Q267.55 35.54 266.69 36.18 Q265.83 36.82 265.4 37.96 Q264.96 39.1 264.96 40.64 Q264.96 42.17 265.41 43.34 Q265.85 44.51 266.7 45.17 Q267.56 45.82 268.79 45.82 Z M283.64 48.3 Q282.05 48.3 280.8 47.84 Q279.56 47.38 278.76 46.48 Q277.96 45.57 277.7 44.27 L280.43 43.7 Q280.73 44.85 281.56 45.4 Q282.39 45.96 283.67 45.96 Q285.07 45.96 285.9 45.37 Q286.73 44.78 286.73 43.97 Q286.73 43.25 286.22 42.79 Q285.71 42.33 284.66 42.11 L282.18 41.54 Q280.12 41.08 279.12 40.06 Q278.12 39.05 278.12 37.47 Q278.12 36.15 278.86 35.16 Q279.6 34.17 280.88 33.62 Q282.15 33.08 283.83 33.08 Q285.42 33.08 286.56 33.54 Q287.69 34 288.4 34.83 Q289.1 35.66 289.41 36.75 L286.81 37.32 Q286.53 36.54 285.85 35.96 Q285.16 35.37 283.85 35.37 Q282.66 35.37 281.85 35.91 Q281.05 36.45 281.05 37.28 Q281.05 38.02 281.58 38.47 Q282.11 38.93 283.33 39.21 L285.7 39.73 Q287.74 40.2 288.73 41.18 Q289.72 42.17 289.72 43.72 Q289.72 45.06 288.95 46.09 Q288.18 47.13 286.81 47.72 Q285.45 48.3 283.64 48.3 Z" fill="#64748B"/>
+    </g>
+    <g id="core-wordmark-light">
+      <path d="M244.06 150.57 Q232.6 150.57 223.53 145.36 Q214.47 140.15 209.24 130.24 Q204 120.35 204 106.35 Q204 92.27 209.26 82.34 Q214.54 72.42 223.62 67.21 Q232.71 62 244.06 62 Q251.41 62 257.75 64.05 Q264.09 66.11 269.01 70.04 Q273.93 73.98 277.06 79.68 Q280.18 85.39 281.17 92.68 L263.28 92.68 Q262.7 89.09 261.04 86.34 Q259.4 83.59 256.94 81.65 Q254.48 79.71 251.3 78.7 Q248.11 77.68 244.4 77.68 Q237.69 77.68 232.62 81.04 Q227.56 84.4 224.75 90.8 Q221.94 97.19 221.94 106.35 Q221.94 115.66 224.78 122.03 Q227.62 128.39 232.65 131.64 Q237.69 134.88 244.35 134.88 Q248.05 134.88 251.21 133.86 Q254.37 132.86 256.88 130.92 Q259.4 128.98 261.04 126.2 Q262.7 123.42 263.33 119.89 L281.22 119.89 Q280.53 125.91 277.66 131.41 Q274.79 136.91 270.05 141.25 Q265.31 145.6 258.77 148.08 Q252.22 150.57 244.06 150.57 Z M318.35 150.68 Q308.62 150.68 301.5 146.49 Q294.38 142.29 290.53 134.79 Q286.68 127.3 286.68 117.34 Q286.68 107.27 290.53 99.77 Q294.38 92.27 301.5 88.07 Q308.62 83.88 318.35 83.88 Q328.13 83.88 335.23 88.07 Q342.31 92.27 346.17 99.77 Q350.02 107.27 350.02 117.34 Q350.02 127.3 346.17 134.79 Q342.31 142.29 335.23 146.49 Q328.13 150.68 318.35 150.68 Z M318.35 137.03 Q322.98 137.03 326.11 134.45 Q329.23 131.87 330.8 127.38 Q332.36 122.9 332.36 117.29 Q332.36 111.56 330.8 107.09 Q329.23 102.63 326.11 100.08 Q322.98 97.54 318.35 97.54 Q313.72 97.54 310.62 100.08 Q307.52 102.63 305.96 107.09 Q304.39 111.56 304.39 117.29 Q304.39 122.9 305.96 127.38 Q307.52 131.87 310.62 134.45 Q313.72 137.03 318.35 137.03 Z M357.85 149.41 L357.85 84.69 L374.63 84.69 L374.63 95.98 L375.33 95.98 Q377.12 89.96 381.32 86.89 Q385.51 83.82 390.96 83.82 Q392.29 83.82 393.85 83.96 Q395.41 84.11 396.58 84.4 L396.58 99.92 Q395.41 99.51 393.22 99.27 Q391.01 99.04 389.05 99.04 Q385.12 99.04 381.92 100.75 Q378.74 102.47 376.97 105.5 Q375.22 108.54 375.22 112.6 L375.22 149.41 Z M433.93 150.68 Q424.04 150.68 416.86 146.64 Q409.68 142.58 405.83 135.11 Q401.98 127.64 401.98 117.4 Q401.98 107.39 405.8 99.86 Q409.62 92.33 416.63 88.1 Q423.64 83.88 433.07 83.88 Q439.44 83.88 444.94 85.91 Q450.44 87.93 454.61 92.01 Q458.77 96.09 461.12 102.23 Q463.46 108.36 463.46 116.7 L463.46 121.57 L409.1 121.57 L409.1 110.68 L454.95 110.68 L446.85 113.57 Q446.85 108.54 445.31 104.81 Q443.78 101.07 440.74 99.01 Q437.7 96.96 433.25 96.96 Q428.72 96.96 425.57 99.04 Q422.42 101.14 420.8 104.69 Q419.18 108.25 419.18 112.82 L419.18 120.52 Q419.18 126.14 421.06 129.96 Q422.94 133.78 426.32 135.69 Q429.71 137.6 434.22 137.6 Q437.29 137.6 439.79 136.73 Q442.27 135.86 444.04 134.16 Q445.8 132.45 446.74 129.96 L462.48 132.92 Q460.91 138.24 457.03 142.27 Q453.15 146.28 447.34 148.49 Q441.53 150.68 433.93 150.68 Z" fill="#09090B"/>
+    </g>
+  </g>
+</svg>

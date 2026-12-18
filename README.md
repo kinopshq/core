@@ -1,15 +1,19 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-  <img alt="Core" src="docs/assets/banner-dark.svg" width="100%">
-</picture>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/core-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/core-logo-light.svg">
+    <img alt="Core" src="docs/assets/core-logo-dark.svg" width="360">
+  </picture>
+</h1>
 
-# Core
+<p align="center">
+  <a href="https://github.com/kinopshq/core/actions/workflows/charts-test.yaml"><img src="https://img.shields.io/github/actions/workflow/status/kinopshq/core/charts-test.yaml?branch=main&amp;label=CI" alt="CI"></a>
+  <a href="https://github.com/kinopshq/core/releases/latest"><img src="https://img.shields.io/github/v/release/kinopshq/core?color=10b981" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/kinopshq/core?color=2563eb" alt="License: Apache-2.0"></a>
+  <a href="https://kinops.dev/docs"><img src="https://img.shields.io/badge/docs-kinops.dev-10b981" alt="Docs: kinops.dev"></a>
+</p>
 
-A free, open source GitOps platform for Kubernetes, installed in one command.
-Everything lives in your Git repo and ArgoCD applies it.
-
-Docs: https://kinops.dev/docs
+<p align="center"><b>A free, open source GitOps platform for Kubernetes, installed in one command.</b><br>Everything lives in your Git repo and ArgoCD applies it.</p>
 
 ## Try it
 

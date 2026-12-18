@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/kinopshq/core/compare/v0.6.0...v0.6.1) (2026-12-18)
+
+
+### Documentation
+
+* **readme:** add transparent Core lockup and dynamic badges ([#206](https://github.com/kinopshq/core/issues/206)) ([40cf407](https://github.com/kinopshq/core/commit/40cf40790a667cfaaad59e9def833fcd83ca38dc))
+
 ## [0.6.0](https://github.com/kinopshq/core/compare/v0.5.11...v0.6.0) (2026-12-18)
 
 

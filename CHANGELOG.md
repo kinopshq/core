@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.6.0](https://github.com/kinopshq/core/compare/v0.5.11...v0.6.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **envoy-gateway:** replace Traefik with Envoy Gateway v1.10.1 ([#204](https://github.com/kinopshq/core/issues/204))
+
+### Features
+
+* **envoy-gateway:** replace Traefik with Envoy Gateway v1.10.1 ([#204](https://github.com/kinopshq/core/issues/204)) ([467adbc](https://github.com/kinopshq/core/commit/467adbc1275b3b6d866252840077f1ebcfaca9b1))
+
+
+### Dependencies
+
+* **infisical:** update helm release infisical-standalone to v1.12.19 ([#200](https://github.com/kinopshq/core/issues/200)) ([b9b79e6](https://github.com/kinopshq/core/commit/b9b79e630e07d7cbad78441d849b2212005efe5a))
+* **monitoring:** update helm release kube-prometheus-stack to v96.7.0 ([#201](https://github.com/kinopshq/core/issues/201)) ([82e7e8a](https://github.com/kinopshq/core/commit/82e7e8a29e4b382a00f0844c7c9c0cf278e5f23a))
+* **radar:** update helm release radar to v1.24.1 ([#202](https://github.com/kinopshq/core/issues/202)) ([f82255b](https://github.com/kinopshq/core/commit/f82255b12e0cf462f76a26854bab36a29487d80e))
+* **seaweedfs:** update helm release seaweedfs to v4.58.0 ([#203](https://github.com/kinopshq/core/issues/203)) ([b4a2bc8](https://github.com/kinopshq/core/commit/b4a2bc87fdadbefbd48ba5572ad891f9adacdc67))
+
 ## [0.5.11](https://github.com/kinopshq/core/compare/v0.5.10...v0.5.11) (2026-12-16)
 
 

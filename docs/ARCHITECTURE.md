@@ -35,7 +35,7 @@ argocd/
     apps/app-project.yaml        ArgoCD project of your apps
 ```
 
-Enabled components: argocd, traefik, cert-manager, external-secrets, openebs, cloudnative-pg, infisical, reloader, metrics-server, radar.
+Enabled components: argocd, envoy-gateway, cert-manager, external-secrets, openebs, cloudnative-pg, infisical, reloader, metrics-server, radar.
 
 Off by default: cilium, external-dns.
 
@@ -45,8 +45,8 @@ The component list lives in `argocd/applications/platform/appset.yaml`:
 generators:
   - list:
       elements:
-        - app: traefik            # folder helm/platform/traefik
-          namespace: traefik      # namespace it is deployed in
+        - app: envoy-gateway      # folder helm/platform/envoy-gateway
+          namespace: envoy-gateway # namespace it is deployed in
         # - app: external-dns     # commented = disabled
         #   namespace: external-dns
 ```
@@ -60,7 +60,7 @@ generators:
 Each component wraps an upstream chart:
 
 ```text
-helm/platform/traefik/
+helm/platform/envoy-gateway/
   Chart.yaml     upstream chart + version
   values.yaml    our settings for it
 ```
@@ -68,12 +68,12 @@ helm/platform/traefik/
 ```yaml
 # Chart.yaml
 dependencies:
-  - name: traefik
-    repository: https://traefik.github.io/charts
-    version: 0.2.0
+  - name: gateway-helm
+    repository: oci://docker.io/envoyproxy
+    version: v1.10.1
 ```
 
-- **Change settings:** edit `values.yaml` (keys go under the dependency name, e.g. `traefik:`), push.
+- **Change settings:** edit `values.yaml` (keys go under the wrapper key like `envoyGateway:` or the dependency name like `gateway-helm:`), push.
 - **Bump the upstream chart:** change `version` in `Chart.yaml`, push.
 - **Cluster-wide settings** (domain, options): `cluster.yaml`, passed to every component.
 

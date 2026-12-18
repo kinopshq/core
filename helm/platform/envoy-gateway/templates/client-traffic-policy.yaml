@@ -1,0 +1,21 @@
+{{- $proxies := dig "trustedProxies" list (.Values.envoyGateway | default dict) }}
+{{- if $proxies }}
+# Trust X-Forwarded-For only when the TCP peer is one of envoyGateway.trustedProxies (cluster.yaml).
+# Direct connections fall back natively to the TCP peer address without spoofing.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: trusted-proxies
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-gateway
+  clientIPDetection:
+    xForwardedFor:
+      trustedCIDRs:
+        {{- toYaml $proxies | nindent 8 }}
+{{- end }}

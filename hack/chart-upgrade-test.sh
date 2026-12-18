@@ -25,18 +25,18 @@ declare -A DEPS=(
   [infisical]="openebs cert-manager cloudnative-pg external-secrets seaweedfs"
   [radar]="openebs"
 )
-# Only their CRDs (Gateway API from traefik: cert-manager enableGatewayAPI, HTTPRoutes; PodMonitor from monitoring).
+# Only their CRDs (Gateway API + Envoy Gateway from envoy-gateway: cert-manager enableGatewayAPI, HTTPRoutes, SecurityPolicies; PodMonitor from monitoring).
 declare -A CRDS=(
-  [argocd]="traefik"
-  [cert-manager]="traefik"
-  [cloudnative-pg]="traefik"
-  [monitoring]="traefik"
-  [infisical]="traefik monitoring"
+  [argocd]="envoy-gateway"
+  [cert-manager]="envoy-gateway"
+  [cloudnative-pg]="envoy-gateway"
+  [monitoring]="envoy-gateway"
+  [infisical]="envoy-gateway monitoring"
 )
 
 appset=$ROOT/argocd/applications/platform/appset.yaml
-ns_of() { yq -r ".spec.generators[0].list.elements[] | select(.app == \"$1\") | .namespace" "$appset"; }
-ns=$(ns_of "$n")
+ns_of() { yq -r ".spec.generators[0].list.elements[] | select(.app == \"$2\") | .namespace" "$1/argocd/applications/platform/appset.yaml"; }
+ns=$(ns_of "$ROOT" "$n")
 [ -n "$ns" ] || { echo "$n is not in the platform ApplicationSet: skipped"; exit 0; }
 # cilium replaces the CNI of the node: not testable on a shared kind cluster.
 [ "$n" != cilium ] || { echo "cilium: skipped (CNI)"; exit 0; }
@@ -79,7 +79,7 @@ summary() { echo "$*"; [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "$*" >> "$GITHU
 render() { # <root> <chart>: rendered manifests, CRDs included
   local d=$1/helm/platform/$2
   helm dependency build "$d" >/dev/null 2>&1 || helm dependency update "$d" >/dev/null
-  helm template "$2" "$d" -n "$(ns_of "$2")" -f "$1/cluster.yaml" --include-crds
+  helm template "$2" "$d" -n "$(ns_of "$1" "$2")" -f "$1/cluster.yaml" --include-crds
 }
 
 apply_crds() { # <root> <chart>: like ArgoCD, apply (and upgrade) CRDs; Helm never upgrades crds/
@@ -87,13 +87,13 @@ apply_crds() { # <root> <chart>: like ArgoCD, apply (and upgrade) CRDs; Helm nev
   crds=$(render "$1" "$2" | yq "select(.kind == \"CustomResourceDefinition\")
     | .metadata.labels.\"app.kubernetes.io/managed-by\" = \"Helm\"
     | .metadata.annotations.\"meta.helm.sh/release-name\" = \"$2\"
-    | .metadata.annotations.\"meta.helm.sh/release-namespace\" = \"$(ns_of "$2")\"")
+    | .metadata.annotations.\"meta.helm.sh/release-namespace\" = \"$(ns_of "$1" "$2")\"")
   [ -z "$crds" ] || kubectl apply --server-side --force-conflicts -f - <<<"$crds" >/dev/null
 }
 
 deploy() { # <root> <chart>
   local cns
-  cns=$(ns_of "$2")
+  cns=$(ns_of "$1" "$2")
   apply_crds "$1" "$2"
   # ArgoCD hook Jobs (BeforeHookCreation): delete them before re-creating
   kubectl -n "$cns" get jobs -o json |
@@ -178,7 +178,7 @@ t0=$SECONDS
 git -C "$ROOT" worktree add --detach "$tmp/base" "$BASE_REF" >/dev/null 2>&1
 BASE=$tmp/base
 kind create cluster --name "$CLUSTER" --image "$NODE_IMAGE" --wait 180s >/dev/null 2>&1
-# LoadBalancer Services (traefik): the kind cloud provider, like a cloud or MetalLB would
+# LoadBalancer Services (envoy-gateway): the kind cloud provider, like a cloud or MetalLB would
 docker ps -q -f name=cloud-provider-kind | grep -q . ||
   docker run -d --rm --name cloud-provider-kind --network kind -v /var/run/docker.sock:/var/run/docker.sock \
     "registry.k8s.io/cloud-provider-kind/cloud-controller-manager:$CPK_VERSION" --gateway-channel disabled >/dev/null # Gateway API comes from kinops
@@ -189,8 +189,16 @@ summary "### Upgrade $n ($BASE_REF -> $(git -C "$ROOT" rev-parse --short HEAD))"
 summary "- cluster: $((SECONDS - t0))s"
 
 t=$SECONDS
-for d in ${CRDS[$n]:-}; do apply_crds "$BASE" "$d"; done
-for d in ${DEPS[$n]:-}; do deploy "$BASE" "$d"; ready "$(ns_of "$d")"; done
+for d in ${CRDS[$n]:-}; do
+  if [ "$d" = envoy-gateway ] && [ -d "$BASE/helm/platform/traefik" ]; then
+    apply_crds "$BASE" traefik
+  fi
+  if [ -d "$BASE/helm/platform/$d" ]; then
+    apply_crds "$BASE" "$d"
+  fi
+  apply_crds "$ROOT" "$d"
+done
+for d in ${DEPS[$n]:-}; do deploy "$BASE" "$d"; ready "$(ns_of "$BASE" "$d")"; done
 summary "- dependencies (${DEPS[$n]:-none}; CRDs: ${CRDS[$n]:-none}): $((SECONDS - t))s"
 
 check=$ns before=

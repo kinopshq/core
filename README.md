@@ -146,21 +146,18 @@ global:
 Behind Cloudflare or a load balancer, also add the proxy IPs:
 
 ```yaml
-traefik:
-  ports:
-    websecure:
-      forwardedHeaders:
-        trustedIPs: [173.245.48.0/20, ...]
+envoyGateway:
+  trustedProxies: [173.245.48.0/20, ...]
 ```
 
 - Cloudflare DNS: https://www.cloudflare.com/ips
-- Cloudflare Tunnel: the pod CIDR (k3s: `10.42.0.0/16`)
+- Cloudflare Tunnel: its dedicated pod/node CIDR (e.g. `10.42.0.0/16` on single-tenant k3s; keep narrow on multi-tenant clusters so untrusted pods cannot spoof `X-Forwarded-For`)
 - Load balancer: its IPs
 
-Still 403? The refused IP is the first field:
+Still 403? Check `client_ip` in the Envoy access logs:
 
 ```bash
-kubectl -n traefik logs deploy/traefik | grep '" 403 '
+kubectl -n envoy-gateway logs -l app.kubernetes.io/component=proxy -c envoy | grep '"status":403'
 ```
 
 ## Uninstall

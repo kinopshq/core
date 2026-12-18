@@ -38,13 +38,7 @@ Your app is open to everyone by default.
 To allow only `global.platformAccess.allowedIPs` (like ArgoCD, Grafana, Infisical):
 
 1. Copy `helm/platform/monitoring/templates/platform-access.yaml` to `helm/apps/my-app/templates/`.
-2. Add this filter to your route rule (`route.main.rules[]` in values.yaml):
-
-   ```yaml
-   filters:
-     - type: ExtensionRef
-       extensionRef: {group: traefik.io, kind: Middleware, name: platform-access}
-   ```
+2. Set `spec.targetRefs[0].name` in that `SecurityPolicy` to your `HTTPRoute` name (e.g. `my-app`).
 
 ## Examples
 

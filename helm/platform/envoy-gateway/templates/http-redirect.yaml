@@ -1,0 +1,27 @@
+# Permanent HTTP -> HTTPS redirect on listener http.
+# ACME HTTP-01 challenges (cert-manager) create a more specific HTTPRoute on /.well-known/acme-challenge/,
+# which takes precedence over this PathPrefix / redirect per Gateway API route matching rules.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: http-to-https-redirect
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    external-dns.kubernetes.io/controller: ignore
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-gateway
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

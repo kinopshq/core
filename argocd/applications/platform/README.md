@@ -10,7 +10,7 @@ Components that depend on each other both ways go in the same stage: they conver
 flowchart LR
   subgraph S1["Stage 1: network and certificates"]
     argocd
-    traefik
+    envoygateway[envoy-gateway]
     certmanager[cert-manager]
     cilium["cilium (off)"]
     externaldns["external-dns (off)"]
@@ -39,7 +39,7 @@ flowchart LR
   infisical -->|backup S3 keys| seaweedfs
   infisical -->|PodMonitor CRD| monitoring
   infisical -->|Postgres| cnpg
-  infisical -->|HTTPRoute| traefik
+  infisical -->|HTTPRoute| envoygateway
   seaweedfs -->|generated S3 keys| eso
   monitoring -->|generated secrets| eso
   seaweedfs -->|PVC| openebs

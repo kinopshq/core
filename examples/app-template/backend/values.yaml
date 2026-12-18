@@ -54,8 +54,8 @@ app-template:
       parentRefs:
         - group: gateway.networking.k8s.io
           kind: Gateway
-          name: traefik
-          namespace: traefik
+          name: envoy-gateway
+          namespace: envoy-gateway
           sectionName: https-backend
       rules:
         - backendRefs:

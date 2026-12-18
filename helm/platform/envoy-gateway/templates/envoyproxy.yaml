@@ -1,0 +1,45 @@
+{{- $eg := .Values.envoyGateway | default dict }}
+{{- $svc := $eg.service | default dict }}
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: envoy-gateway
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        container:
+          resources:
+            {{- toYaml ($eg.resources | default dict) | nindent 12 }}
+      envoyService:
+        name: envoy-gateway-proxy
+        type: {{ $svc.type | default "LoadBalancer" }}
+        externalTrafficPolicy: {{ $svc.externalTrafficPolicy | default "Local" }}
+        {{- with $svc.annotations }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+  telemetry:
+    # Only 403s: shows the client IP Envoy saw (README "Still 403?")
+    accessLog:
+      settings:
+        - matches:
+            - response.code == 403
+          format:
+            type: JSON
+            json:
+              timestamp: "%START_TIME%"
+              method: "%REQ(:METHOD)%"
+              host: "%REQ(:AUTHORITY)%"
+              path: "%REQ(X-ENVOY-ORIGINAL-PATH?:PATH)%"
+              status: "%RESPONSE_CODE%"
+              client_ip: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+              xff: "%REQ(X-FORWARDED-FOR)%"
+          sinks:
+            - type: File
+              file:
+                path: /dev/stdout

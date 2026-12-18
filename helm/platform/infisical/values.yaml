@@ -131,7 +131,7 @@ networkPolicy:
   allow:
     - name: ingress
       from:
-        - traefik
+        - envoy-gateway
         - external-secrets
       pods:
         app: infisical-standalone

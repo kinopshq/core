@@ -26,7 +26,7 @@
 #   1. setup              first run only: questions, write cluster.yaml + argocd/, commit and push
 #   2. doctor             checks: tools, cluster, Git repo, domain, TLS
 #   3. bootstrap_secrets  the secrets ArgoCD cannot create (DNS01 / external-dns API tokens)
-#   4. internal_dns       sslip.io / nip.io: CoreDNS resolves *.<domain> to Traefik inside the cluster
+#   4. internal_dns       sslip.io / nip.io: CoreDNS resolves *.<domain> to Envoy Gateway inside the cluster
 #   5. cilium             only if the cilium component is enabled (CNI, before everything else)
 #   6. argocd             Helm install of ArgoCD; ArgoCD then manages itself from Git
 #   7. app-of-apps        Git credential (if GIT_TOKEN), then the root Application: ArgoCD deploys every component
@@ -472,20 +472,20 @@ git_ls_remote() {
 # Gateway API CRDs already installed by the distribution (k3s, RKE2, AKS, GKE...): kinops can leave them alone.
 gateway_crds_check() {
   local crd version owner
-  [ "$(yq -r '."gateway-api-crd".enabled' "$CONFIG")" != false ] || return 0
+  [ "$(yq -r '."gateway-crds-helm".crds.gatewayAPI.enabled' "$CONFIG")" != false ] || return 0
   if ! crd=$(kubectl get crd gateways.gateway.networking.k8s.io -o json 2>/dev/null); then
     ok "Gateway API CRDs: installed by kinops"
     return 0
   fi
-  # Already ours (installed by the traefik component through ArgoCD): nothing to say
+  # Already ours (installed by the envoy-gateway component through ArgoCD): nothing to say
   case "$(yq -r '.metadata.annotations."argocd.argoproj.io/tracking-id" // ""' <<<"$crd")" in
-    traefik:*) return 0 ;;
+    envoy-gateway:*) return 0 ;;
   esac
   version=$(yq -r '.metadata.annotations."gateway.networking.k8s.io/bundle-version" // "?"' <<<"$crd")
   owner=$(yq -r '.metadata.annotations."meta.helm.sh/release-name"
     // .metadata.labels."app.kubernetes.io/managed-by" // ""' <<<"$crd")
   warn "Gateway API CRDs $version already on this cluster${owner:+ ($owner)}. To keep them and skip ours, add to $CONFIG:
-     gateway-api-crd: {enabled: false}"
+     gateway-crds-helm: {crds: {gatewayAPI: {enabled: false}}}"
 }
 
 # ---------------------------------------------------------------- doctor
@@ -620,7 +620,7 @@ doctor() {
       fi
       ;;
     letsencrypt-http01)
-      warn "HTTP01: *.$domain must point to the Traefik load balancer, port 80 open from the Internet"
+      warn "HTTP01: *.$domain must point to the Envoy Gateway load balancer, port 80 open from the Internet"
       ;;
     selfsigned)
       ok "self-signed certificates"
@@ -792,9 +792,9 @@ bootstrap_secrets() {
   return 0
 }
 
-# In-cluster resolution of *.<domain> -> Traefik. Apps call each other over https://<app>.<domain>
+# In-cluster resolution of *.<domain> -> Envoy Gateway. Apps call each other over https://<app>.<domain>
 # (OIDC with Authentik...). On minikube, k3d or behind NAT the public IP is often not reachable from the pods:
-# CoreDNS then answers with the Traefik service. On by default for sslip.io / nip.io domains,
+# CoreDNS then answers with the Envoy Gateway proxy service. On by default for sslip.io / nip.io domains,
 # KSTACK_INTERNAL_DNS=1|0 to force. Idempotent. CoreDNS belongs to the distribution: bootstrap step, not ArgoCD.
 internal_dns() {
   local d want corefile domain_regex rewrite_rule
@@ -809,16 +809,24 @@ internal_dns() {
   [ "$want" = 1 ] || return 0
   if ! corefile=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' 2>/dev/null) \
      || [ -z "$corefile" ]; then
-    warn "no kube-system/coredns ConfigMap: resolve *.$d to traefik.traefik.svc yourself"
+    warn "no kube-system/coredns ConfigMap: resolve *.$d to envoy-gateway-proxy.envoy-gateway.svc yourself"
     return 0
   fi
   if grep -q "platform internal-dns" <<<"$corefile"; then
-    ok "CoreDNS: *.$d -> Traefik (already set)"
+    if grep -q "traefik\.traefik\.svc\.cluster\.local" <<<"$corefile"; then
+      corefile=${corefile//traefik.traefik.svc.cluster.local/envoy-gateway-proxy.envoy-gateway.svc.cluster.local}
+      kubectl -n kube-system create configmap coredns --from-literal=Corefile="$corefile" --dry-run=client -o yaml \
+        | kubectl -n kube-system apply -f - >/dev/null 2>&1
+      kubectl -n kube-system rollout restart deployment coredns >/dev/null 2>&1 || true
+      ok "CoreDNS: *.$d -> Envoy Gateway (migrated from Traefik)"
+      return 0
+    fi
+    ok "CoreDNS: *.$d -> Envoy Gateway (already set)"
     return 0
   fi
   # Add a rewrite rule just before the `kubernetes` plugin block of the Corefile
   domain_regex=${d//./\\.}
-  rewrite_rule="    rewrite name regex (.*)\\.$domain_regex traefik.traefik.svc.cluster.local answer auto # platform internal-dns"
+  rewrite_rule="    rewrite name regex (.*)\\.$domain_regex envoy-gateway-proxy.envoy-gateway.svc.cluster.local answer auto # platform internal-dns"
   corefile=$(awk -v r="$rewrite_rule" '!done && /^[[:space:]]*kubernetes[[:space:]]/ {print r; done=1} {print}' <<<"$corefile")
   if ! grep -q "platform internal-dns" <<<"$corefile"; then
     warn "CoreDNS: no kubernetes block, rewrite not added"
@@ -827,7 +835,7 @@ internal_dns() {
   kubectl -n kube-system create configmap coredns --from-literal=Corefile="$corefile" --dry-run=client -o yaml \
     | kubectl -n kube-system apply -f - >/dev/null 2>&1
   kubectl -n kube-system rollout restart deployment coredns >/dev/null 2>&1 || true
-  ok "CoreDNS: *.$d -> Traefik inside the cluster (KSTACK_INTERNAL_DNS=0 to skip)"
+  ok "CoreDNS: *.$d -> Envoy Gateway inside the cluster (KSTACK_INTERNAL_DNS=0 to skip)"
 }
 
 install() {
@@ -851,7 +859,7 @@ install() {
   fi
 
   busy ArgoCD "installing, takes ~2 min..."
-  # The HTTPRoute needs the Gateway API CRDs, installed later by the traefik component:
+  # The HTTPRoute needs the Gateway API CRDs, installed later by the envoy-gateway component:
   # ArgoCD creates it when it takes itself over
   ensure_ns argocd
   helm_bootstrap argocd argocd --set argo-cd.server.httproute.enabled=false
@@ -934,7 +942,7 @@ wait_apps() {
   [ -n "$header" ] && header_lines=1
   app_names="app-of-apps $comps"
   local hidden=""
-  if [ "${4:-}" = only ]; then   # first-app: one line, its app; the others (traefik) are waited for, not shown
+  if [ "${4:-}" = only ]; then   # first-app: one line, its app; the others (envoy-gateway) are waited for, not shown
     app_names=$comps
     hidden=" ${comps% *} "
     if [ "$hidden" = " $comps " ]; then
@@ -953,7 +961,7 @@ wait_apps() {
   local rc=0 prev_screen="" drawn_lines=0 elapsed=0 index argocd_status status screen line icon not_ready
   local -a last_status=()
   local clean=0 tick=0 poll
-  # Traefik "progressing" for KSTACK_LB_HINT_AFTER s (default 20): check its service every 10 s, explain a missing IP
+  # Envoy Gateway "progressing" for KSTACK_LB_HINT_AFTER s (default 20): check its service every 10 s, explain a missing IP
   local lb_hint_after=${KSTACK_LB_HINT_AFTER:-20} lb_next="" lb_hint="" tunnel="?" cols max_w
   lb_hint_after=${lb_hint_after%s}
   if ! [ "$lb_hint_after" -ge 0 ] 2>/dev/null; then
@@ -977,7 +985,7 @@ wait_apps() {
           clean=0
         fi
       fi
-      # One line per Application, "<name>=<sync>/<health>" (e.g. "traefik=Synced/Healthy").
+      # One line per Application, "<name>=<sync>/<health>" (e.g. "envoy-gateway=Synced/Healthy").
       # A leading newline lets us find "\n<name>=" for each app below, without a grep per app.
       argocd_status=$'\n'$(kubectl -n argocd get applications \
         -o jsonpath='{range .items[*]}{.metadata.name}={.status.sync.status}/{.status.health.status}{"\n"}{end}' \
@@ -1010,7 +1018,7 @@ wait_apps() {
         *)              icon="${COLOR_DIM}...${COLOR_RESET} " status=$(tr '[:upper:]' '[:lower:]' <<<"${status#*/}")
                         not_ready=$((not_ready + 1)) ;;
       esac
-      if [ -n "$hidden" ]; then   # first-app: its app starts while Traefik adds its HTTPS listener
+      if [ -n "$hidden" ]; then   # first-app: its app starts while Envoy Gateway adds its HTTPS listener
         if [[ "$hidden" == *" $app "* ]]; then
           if [ "$status" != ready ]; then
             hidden_pending=1
@@ -1021,14 +1029,14 @@ wait_apps() {
           icon="${COLOR_DIM}...${COLOR_RESET} " status=starting
         fi
       fi
-      if [ "$app" = traefik ]; then
+      if [ "$app" = envoy-gateway ]; then
         if [ "$status" != progressing ]; then
           lb_next="" lb_hint=""
         elif [ -z "$lb_next" ]; then
           lb_next=$(( SECONDS + lb_hint_after ))
         elif [ "$SECONDS" -ge "$lb_next" ]; then
           lb_next=$(( SECONDS + 10 )) lb_hint=""
-          if traefik_lb_pending; then
+          if gateway_lb_pending; then
             if [ "$tunnel" = "?" ]; then
               tunnel=$(local_tunnel_cmd) || tunnel=""
             fi
@@ -1082,14 +1090,14 @@ wait_apps() {
     return 0
   fi
   warn "still not ready after ${timeout}s (ArgoCD keeps deploying: kubectl -n argocd get applications)"
-  if traefik_lb_pending; then
+  if gateway_lb_pending; then
     if [ "$tunnel" = "?" ]; then
       tunnel=$(local_tunnel_cmd) || tunnel=""
     fi
     if [ -n "$tunnel" ]; then
-      warn "Traefik has no load balancer IP: run '$tunnel' in another terminal"
+      warn "Envoy Gateway has no load balancer IP: run '$tunnel' in another terminal"
     else
-      warn "Traefik has no load balancer IP: kind -> cloud-provider-kind; minikube -> 'minikube tunnel'; homelab -> Cilium L2 (ciliumLB) or NodePort"
+      warn "Envoy Gateway has no load balancer IP: kind -> cloud-provider-kind; minikube -> 'minikube tunnel'; homelab -> Cilium L2 (ciliumLB) or NodePort"
     fi
   fi
   return 1
@@ -1158,7 +1166,7 @@ password() {
   fi
 }
 
-# Local clusters (kind, minikube): print the tunnel that gives Traefik its IP (other clusters: return 1)
+# Local clusters (kind, minikube): print the tunnel that gives Envoy Gateway its IP (other clusters: return 1)
 local_tunnel_cmd() {
   local node_info sudo=""
   node_info=$(kubectl get nodes -o jsonpath='{.items[0].metadata.labels}{.items[0].spec.providerID}' 2>/dev/null) || true
@@ -1172,9 +1180,9 @@ local_tunnel_cmd() {
   esac
 }
 
-# Traefik's LoadBalancer service has no IP yet
-traefik_lb_pending() {
-  [ "$(kubectl -n traefik get svc traefik -o jsonpath='{.spec.type}/{.status.loadBalancer.ingress}' 2>/dev/null)" \
+# Envoy Gateway proxy LoadBalancer service has no IP yet
+gateway_lb_pending() {
+  [ "$(kubectl -n envoy-gateway get svc envoy-gateway-proxy -o jsonpath='{.spec.type}/{.status.loadBalancer.ingress}' 2>/dev/null)" \
     = LoadBalancer/ ]
 }
 
@@ -1184,9 +1192,9 @@ access_hint() {
   tunnel=$(local_tunnel_cmd) || return 0
   clear_busy_line
   section "Before you start"
-  info "In another terminal, keep this running (gives Traefik its IP):"
+  info "In another terminal, keep this running (gives Envoy Gateway its IP):"
   printf '    %s%s%s\n' "$COLOR_BOLD" "$tunnel" "$COLOR_RESET"
-  # The browser then reaches Traefik from the node's Docker network, not from your public IP
+  # The browser then reaches Envoy Gateway from the node's Docker network, not from your public IP
   local node_ip docker_net
   node_ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null) || true
   docker_net="${node_ip%.*}.0/24"
@@ -1416,7 +1424,7 @@ remove_etc_hosts() {
   return 0
 }
 
-# At the end: the /etc/hosts line with the real Traefik IP, if the URLs do not resolve to it
+# At the end: the /etc/hosts line with the real Envoy Gateway IP, if the URLs do not resolve to it
 hosts_hint() {
   local d ip entry hosts="" ctx tag
   d=$(cfg .global.domain)
@@ -1424,7 +1432,7 @@ hosts_hint() {
     *.sslip.io|*.nip.io) ;;
     *) return 0 ;;
   esac
-  ip=$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null) || true
+  ip=$(kubectl -n envoy-gateway get svc envoy-gateway-proxy -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null) || true
   [ -n "$ip" ] || return 0
   # entry = <component>:<hostname>; argocd is always deployed
   for entry in argocd infisical:infisical monitoring:grafana; do
@@ -1441,7 +1449,7 @@ hosts_hint() {
 # app_hosts_hint HOST [APP_NAME]: /etc/hosts line for the first app
 app_hosts_hint() {
   local host=$1 app_name=${2:-$1} ip ctx tag
-  ip=$(kubectl -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null) || true
+  ip=$(kubectl -n envoy-gateway get svc envoy-gateway-proxy -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null) || true
   [ -n "$ip" ] || return 0
   ctx=$(hosts_safe_id "$(active_context)")
   tag="# kinops:${ctx}:app:$(hosts_safe_id "$app_name")"
@@ -1530,7 +1538,7 @@ setup() {
   if [ -n "$KSTACK_DOMAIN" ]; then
     KSTACK_EMAIL=$(ask "$KSTACK_EMAIL" "Email for Let's Encrypt (empty = self-signed)" "")
   fi
-  KSTACK_IP=$(ask "${KSTACK_IP:-}" "IP your browser uses to reach the cluster (Traefik node / LB)" "$ip")
+  KSTACK_IP=$(ask "${KSTACK_IP:-}" "IP your browser uses to reach the cluster (Envoy Gateway node / LB)" "$ip")
   KSTACK_CILIUM=$(ask "${KSTACK_CILIUM:-}" "Install Cilium (only for a cluster created WITHOUT a CNI) true/false" false)
   # Platform UIs: closed by default (allowedIPs: []), or KSTACK_ALLOWED_IPS, or the current list
   KSTACK_ALLOWED_IPS=${KSTACK_ALLOWED_IPS:-$(allowed_ips)}
@@ -1544,7 +1552,7 @@ setup() {
   D="$dom" T="$tls" I="$issuer" E="${KSTACK_EMAIL:-admin@$dom}" yq -i '
     .global.domain = strenv(D) | .global.tls.issuer = strenv(T) | .global.issuer = strenv(I) |
     .global.tls.email = strenv(E)' "$CONFIG"
-  A="$KSTACK_ALLOWED_IPS" yq -i '.global.platformAccess.allowedIPs = (strenv(A) | split(",") | map(sub(" "; "")) | map(select(. != "")))' "$CONFIG"
+  A="$KSTACK_ALLOWED_IPS" yq -i '.global.platformAccess.allowedIPs = (strenv(A) | split(",") | map(gsub(" "; "")) | map(select(. != "")))' "$CONFIG"
   # 2. argocd/: ArgoCD follows your fork
   R="$origin" B="$branch" yq -i '.spec.source.repoURL = strenv(R) | .spec.source.targetRevision = strenv(B)' "$APP"
   local f
@@ -1701,7 +1709,7 @@ first_app() {
   write_app
   apps=$name
   if [ "$route" = y ]; then
-    apps="traefik $name"   # its Gateway gets the HTTPS listener
+    apps="envoy-gateway $name"   # its Gateway gets the HTTPS listener
   fi
   if [ -n "${KSTACK_DEMO:-}" ]; then
     deploy_demo
@@ -1797,7 +1805,7 @@ EOF
       enabled: true
       kind: HTTPRoute
       parentRefs:
-        - {group: gateway.networking.k8s.io, kind: Gateway, name: traefik, namespace: traefik, sectionName: https-$label}
+        - {group: gateway.networking.k8s.io, kind: Gateway, name: envoy-gateway, namespace: envoy-gateway, sectionName: https-$label}
       rules:
         - backendRefs: [{identifier: main, port: $port}]
 EOF
@@ -1816,27 +1824,27 @@ deploy_push() {
   # ArgoCD polls Git every 3 min: refresh now
   kubectl -n argocd annotate applicationset apps argocd.argoproj.io/application-set-refresh=true --overwrite >/dev/null 2>&1 || true
   if [ "$route" = y ]; then
-    sync_traefik "$(git -C "$ROOT" rev-parse HEAD)"
+    sync_gateway "$(git -C "$ROOT" rev-parse HEAD)"
   fi
   step GitOps "pushed $(git -C "$ROOT" log -1 --format='%h %s')"
 }
 
-# sync_traefik SHA: the app is only reachable once Traefik has its HTTPS listener (new gatewayHosts).
-# The platform ApplicationSet has no auto-sync: wait until traefik sees SHA, sync it (3 tries max), 3 min max.
-sync_traefik() {
+# sync_gateway SHA: the app is only reachable once Envoy Gateway has its HTTPS listener (new gatewayHosts).
+# The platform ApplicationSet has no auto-sync: wait until envoy-gateway sees SHA, sync it (3 tries max), 3 min max.
+sync_gateway() {
   local sha=$1 st synced=0 t=$SECONDS
   while [ $(( SECONDS - t )) -lt 180 ]; do
     if [ $(( (SECONDS - t) % 30 )) -lt 2 ]; then   # ArgoCD may have read Git just before the push
-      kubectl -n argocd annotate application traefik argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1 || true
+      kubectl -n argocd annotate application envoy-gateway argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1 || true
     fi
     # "<revision> <sync status> <operation in progress>"
-    st=$(kubectl -n argocd get application traefik \
+    st=$(kubectl -n argocd get application envoy-gateway \
       -o jsonpath='{.status.sync.revision} {.status.sync.status} {.operation.sync}' 2>/dev/null) || st=""
     case "$st" in
       "$sha Synced ") return 0 ;;
       "$sha OutOfSync ")
         if [ "$synced" -lt 3 ]; then
-          kubectl -n argocd patch application traefik --type merge \
+          kubectl -n argocd patch application envoy-gateway --type merge \
             -p '{"operation":{"initiatedBy":{"username":"kinops-install"},"sync":{"prune":true}}}' >/dev/null 2>&1 || true
           synced=$((synced + 1))
         fi ;;
@@ -1854,9 +1862,9 @@ deploy_demo() {
       | (.[] | select(.path == "/spec/template/spec/source/helm/valuesObject") | .value.global.gatewayHosts) = (strenv(L) | from_json)
       | to_json(0))' "$APP"
   kubectl apply -f "$APP" >/dev/null 2>&1 || kubectl apply -f "$APP" >/dev/null   # 2nd try shows the error
-  if [ "$route" = y ]; then   # wait for it to reach traefik (wait_apps then syncs it)
+  if [ "$route" = y ]; then   # wait for it to reach envoy-gateway (wait_apps then syncs it)
     local t=$SECONDS
-    until kubectl -n argocd get application traefik -o jsonpath='{.spec.source.helm.valuesObject.global.gatewayHosts}' \
+    until kubectl -n argocd get application envoy-gateway -o jsonpath='{.spec.source.helm.valuesObject.global.gatewayHosts}' \
         2>/dev/null | grep -q "\"$label\"" || [ $(( SECONDS - t )) -ge 120 ]; do
       sleep 2
     done
@@ -2139,7 +2147,7 @@ uninstall() {
     done
   fi
 
-  # 9. CoreDNS: drop the *.<domain> -> Traefik rewrite added by internal_dns
+  # 9. CoreDNS: drop the *.<domain> -> Envoy Gateway rewrite added by internal_dns
   corefile=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' 2>/dev/null) || true
   if grep -q "platform internal-dns" <<<"$corefile"; then
     kubectl -n kube-system create configmap coredns --from-literal=Corefile="$(grep -v "platform internal-dns" <<<"$corefile")" \

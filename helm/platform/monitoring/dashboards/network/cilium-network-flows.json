@@ -5,7 +5,7 @@
     "kinops",
     "cilium",
     "hubble",
-    "traefik",
+    "envoy-gateway",
     "network",
     "canvas"
   ],
@@ -525,7 +525,7 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "Traefik Ingress RPS",
+      "title": "Envoy Gateway Ingress RPS",
       "gridPos": {
         "x": 20,
         "y": 0,
@@ -543,7 +543,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(traefik_entrypoint_requests_total[5m])) or vector(0)",
+          "expr": "sum(rate(envoy_http_downstream_rq_total{envoy_http_conn_manager_prefix=~\"https?-.*\"}[5m])) or vector(0)",
           "legendFormat": "rps",
           "range": true,
           "refId": "A"
@@ -583,7 +583,7 @@
     {
       "id": 10,
       "type": "canvas",
-      "title": "Live Network Path: External -> Traefik -> Cilium eBPF -> Workloads & CoreDNS",
+      "title": "Live Network Path: External -> Envoy Gateway -> Cilium eBPF -> Workloads & CoreDNS",
       "gridPos": {
         "x": 0,
         "y": 3,
@@ -612,8 +612,8 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "clamp_max(sum(last_over_time(kube_pod_status_ready{namespace=\"traefik\",condition=\"true\"}[5m])) or vector(0), 1)",
-          "legendFormat": "h_traefik",
+          "expr": "clamp_max(sum(last_over_time(kube_pod_status_ready{namespace=\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0), 1)",
+          "legendFormat": "h_envoy",
           "range": true,
           "refId": "B"
         },
@@ -623,8 +623,8 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=\"traefik\",condition=\"true\"}[5m])) or vector(0)",
-          "legendFormat": "p_traefik",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_envoy",
           "range": true,
           "refId": "C"
         },
@@ -700,8 +700,8 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "sum(rate(traefik_entrypoint_requests_total[5m])) or vector(0)",
-          "legendFormat": "traefik_rps",
+          "expr": "sum(rate(envoy_http_downstream_rq_total{envoy_http_conn_manager_prefix=~\"https?-.*\"}[5m])) or vector(0)",
+          "legendFormat": "envoy_rps",
           "range": true,
           "refId": "J"
         },
@@ -711,8 +711,8 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "(histogram_quantile(0.95, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket[5m]))) * 1000) or vector(0)",
-          "legendFormat": "traefik_p95_ms",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(envoy_http_downstream_rq_time_bucket{envoy_http_conn_manager_prefix=~\"https?-.*\"}[5m]))) or vector(0)",
+          "legendFormat": "envoy_p95_ms",
           "range": true,
           "refId": "K"
         },
@@ -890,7 +890,7 @@
                   "fixed": "#71717a"
                 },
                 "text": {
-                  "fixed": "External traffic -> Traefik Gateway API -> Cilium eBPF & Hubble -> Workloads, CoreDNS and Policy Enforcement"
+                  "fixed": "External traffic -> Envoy Gateway -> Cilium eBPF & Hubble -> Workloads, CoreDNS and Policy Enforcement"
                 }
               }
             },
@@ -1256,7 +1256,7 @@
                     "x": -1,
                     "y": 0
                   },
-                  "targetName": "c_traefik",
+                  "targetName": "c_envoy",
                   "path": "straight",
                   "direction": "forward",
                   "lineStyle": {
@@ -1267,7 +1267,7 @@
                     "fixed": "#38bdf8"
                   },
                   "size": {
-                    "field": "traefik_rps",
+                    "field": "envoy_rps",
                     "fixed": 2.2,
                     "min": 1.6,
                     "max": 2.8
@@ -1297,7 +1297,7 @@
               },
               "background": {
                 "color": {
-                  "field": "h_traefik",
+                  "field": "h_envoy",
                   "fixed": "#38bdf8"
                 }
               },
@@ -1463,7 +1463,7 @@
                   "fixed": "#38bdf8"
                 },
                 "text": {
-                  "field": "traefik_rps",
+                  "field": "envoy_rps",
                   "mode": "field"
                 }
               }
@@ -1538,13 +1538,13 @@
                   "fixed": "#e4e4e7"
                 },
                 "text": {
-                  "field": "traefik_p95_ms",
+                  "field": "envoy_p95_ms",
                   "mode": "field"
                 }
               }
             },
             {
-              "name": "c_traefik",
+              "name": "c_envoy",
               "type": "rectangle",
               "placement": {
                 "left": 298,
@@ -1604,7 +1604,7 @@
                     "fixed": "#22c55e"
                   },
                   "size": {
-                    "field": "traefik_rps",
+                    "field": "envoy_rps",
                     "fixed": 2.2,
                     "min": 1.6,
                     "max": 2.8
@@ -1613,8 +1613,8 @@
               ],
               "links": [
                 {
-                  "title": "Filter Traefik Flows",
-                  "url": "/d/kinops-cilium-network-flows?var-workload=traefik&${__url_time_range}"
+                  "title": "Filter Envoy Gateway Flows",
+                  "url": "/d/kinops-cilium-network-flows?var-workload=envoy-gateway&${__url_time_range}"
                 },
                 {
                   "title": "Platform Health",
@@ -1623,7 +1623,7 @@
               ]
             },
             {
-              "name": "led_traefik",
+              "name": "led_envoy",
               "type": "ellipse",
               "placement": {
                 "left": 312,
@@ -1638,7 +1638,7 @@
               },
               "background": {
                 "color": {
-                  "field": "h_traefik",
+                  "field": "h_envoy",
                   "fixed": "#22c55e"
                 }
               },
@@ -1661,7 +1661,7 @@
               }
             },
             {
-              "name": "t_traefik",
+              "name": "t_envoy",
               "type": "text",
               "placement": {
                 "left": 330,
@@ -1693,12 +1693,12 @@
                   "fixed": "#fafafa"
                 },
                 "text": {
-                  "fixed": "Traefik Gateway"
+                  "fixed": "Envoy Gateway"
                 }
               }
             },
             {
-              "name": "st_traefik",
+              "name": "st_envoy",
               "type": "metric-value",
               "placement": {
                 "left": 478,
@@ -1713,7 +1713,7 @@
               },
               "background": {
                 "color": {
-                  "field": "h_traefik",
+                  "field": "h_envoy",
                   "fixed": "#22c55e"
                 }
               },
@@ -1731,13 +1731,13 @@
                   "fixed": "#fafafa"
                 },
                 "text": {
-                  "field": "h_traefik",
+                  "field": "h_envoy",
                   "mode": "field"
                 }
               }
             },
             {
-              "name": "d_traefik",
+              "name": "d_envoy",
               "type": "text",
               "placement": {
                 "left": 312,
@@ -1843,7 +1843,7 @@
                   "fixed": "#fafafa"
                 },
                 "text": {
-                  "field": "p_traefik",
+                  "field": "p_envoy",
                   "mode": "field"
                 }
               }
@@ -1918,7 +1918,7 @@
                   "fixed": "#22c55e"
                 },
                 "text": {
-                  "field": "traefik_rps",
+                  "field": "envoy_rps",
                   "mode": "field"
                 }
               }
@@ -3332,7 +3332,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "^h_(traefik|cilium|coredns|workloads)$"
+              "options": "^h_(envoy|cilium|coredns|workloads)$"
             },
             "properties": [
               {
@@ -3457,7 +3457,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "traefik_rps"
+              "options": "envoy_rps"
             },
             "properties": [
               {
@@ -3481,7 +3481,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "traefik_p95_ms"
+              "options": "envoy_p95_ms"
             },
             "properties": [
               {
@@ -4235,7 +4235,7 @@
     {
       "id": 40,
       "type": "timeseries",
-      "title": "Traefik Ingress Traffic by Service (RPS)",
+      "title": "Envoy Gateway Ingress Traffic by Route (RPS)",
       "gridPos": {
         "x": 0,
         "y": 33,
@@ -4253,8 +4253,8 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "topk(10, sum by (exported_service) (rate(traefik_service_requests_total[5m])))",
-          "legendFormat": "{{exported_service}}",
+          "expr": "topk(10, sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~\"httproute/.*\"}[5m])))",
+          "legendFormat": "{{envoy_cluster_name}}",
           "range": true,
           "refId": "A"
         }
@@ -4283,7 +4283,7 @@
     {
       "id": 41,
       "type": "timeseries",
-      "title": "Traefik HTTP Latency (p50 / p95 / p99)",
+      "title": "Envoy Gateway HTTP Latency (p50 / p95 / p99)",
       "gridPos": {
         "x": 12,
         "y": 33,
@@ -4301,7 +4301,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(envoy_http_downstream_rq_time_bucket{envoy_http_conn_manager_prefix=~\"https?-.*\"}[5m]))) / 1000",
           "legendFormat": "p50",
           "range": true,
           "refId": "A"
@@ -4312,7 +4312,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(envoy_http_downstream_rq_time_bucket{envoy_http_conn_manager_prefix=~\"https?-.*\"}[5m]))) / 1000",
           "legendFormat": "p95",
           "range": true,
           "refId": "B"
@@ -4323,7 +4323,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(envoy_http_downstream_rq_time_bucket{envoy_http_conn_manager_prefix=~\"https?-.*\"}[5m]))) / 1000",
           "legendFormat": "p99",
           "range": true,
           "refId": "C"
@@ -4992,5 +4992,5 @@
       "description": "Requires Cilium L7 DNS visibility policy (toFQDNs or DNS rules) to populate flow.l7.dns.query. Filter in column headers or click any cell to filter the dashboard."
     }
   ],
-  "description": "Live Cilium eBPF dataplane path, interactive service-to-service Hubble flow explorer, Traefik ingress metrics, NetworkPolicy drops, and DNS/FQDN egress."
+  "description": "Live Cilium eBPF dataplane path, interactive service-to-service Hubble flow explorer, Envoy Gateway ingress metrics, NetworkPolicy drops, and DNS/FQDN egress."
 }

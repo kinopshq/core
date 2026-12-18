@@ -1,0 +1,13 @@
+apiVersion: v2
+name: envoy-gateway
+description: kinops envoy-gateway (wraps the upstream chart, Gateway API)
+type: application
+version: 0.1.0
+dependencies:
+  # Envoy Gateway + Gateway API CRDs (gatewayAPI.enabled: false if cluster manages them).
+  - name: gateway-crds-helm
+    repository: oci://docker.io/envoyproxy
+    version: v1.10.1
+  - name: gateway-helm
+    repository: oci://docker.io/envoyproxy
+    version: v1.10.1

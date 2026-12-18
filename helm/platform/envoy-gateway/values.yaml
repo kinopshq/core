@@ -1,0 +1,58 @@
+# Values of the upstream charts go under "gateway-crds-helm:" and "gateway-helm:".
+# global.* comes from ArgoCD (domain, issuer, gatewayHosts...).
+# Apps are exposed with Gateway API: one Gateway "envoy-gateway" + one HTTPRoute per app.
+# TLS: one HTTPS listener per app in global.gatewayHosts (cluster.yaml), cert-manager creates <app>-tls.
+
+# Gateway API and Envoy Gateway CRDs.
+# Set crds.gatewayAPI.enabled=false if your cluster already manages them (same or newer version).
+gateway-crds-helm:
+  crds:
+    gatewayAPI:
+      enabled: true
+      channel: standard
+    envoyGateway:
+      enabled: true
+
+gateway-helm:
+  # CRDs come from gateway-crds-helm above so Gateway API CRDs can be toggled independently.
+  crds:
+    enabled: false
+  topologyInjector:
+    enabled: false
+  deployment:
+    envoyGateway:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 1024Mi
+  config:
+    envoyGateway:
+      gateway:
+        controllerName: gateway.envoyproxy.io/gatewayclass-controller
+      provider:
+        type: Kubernetes
+      logging:
+        level:
+          default: info
+
+# Envoy data plane proxy settings (rendered into EnvoyProxy and ClientTrafficPolicy).
+# Override in cluster.yaml under envoyGateway:.
+envoyGateway:
+  service:
+    # LoadBalancer (cloud, k3s, minikube tunnel, Cilium L2) | NodePort
+    type: LoadBalancer
+    # Local keeps the real client IP. Required for platformAccess IP allowlist and access logs.
+    externalTrafficPolicy: Local
+    annotations: {}
+  # Behind a proxy (Cloudflare, reverse proxy, load balancer): its narrow IPs/CIDRs.
+  # Envoy then reads the client IP from X-Forwarded-For, trusting only those proxies.
+  # Avoid trusting a full pod CIDR on multi-tenant clusters (any pod could spoof X-Forwarded-For).
+  trustedProxies: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi

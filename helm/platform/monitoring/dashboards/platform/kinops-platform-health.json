@@ -479,8 +479,8 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
-          "legendFormat": "h_traefik",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"envoy-gateway\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"envoy-gateway\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"envoy-gateway\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"envoy-gateway\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "h_envoy",
           "range": false,
           "instant": true,
           "refId": "A"
@@ -491,8 +491,8 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)",
-          "legendFormat": "p_traefik",
+          "expr": "sum(last_over_time(kube_pod_status_ready{namespace=~\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)",
+          "legendFormat": "p_envoy",
           "range": false,
           "instant": true,
           "refId": "B"
@@ -1674,7 +1674,7 @@
               }
             },
             {
-              "name": "c_traefik",
+              "name": "c_envoy",
               "type": "rectangle",
               "placement": {
                 "height": 74,
@@ -1722,7 +1722,7 @@
               }
             },
             {
-              "name": "led_traefik",
+              "name": "led_envoy",
               "type": "ellipse",
               "placement": {
                 "height": 10,
@@ -1737,7 +1737,7 @@
               },
               "background": {
                 "color": {
-                  "field": "h_traefik",
+                  "field": "h_envoy",
                   "fixed": "#22c55e"
                 }
               },
@@ -1760,7 +1760,7 @@
               }
             },
             {
-              "name": "t_traefik",
+              "name": "t_envoy",
               "type": "text",
               "placement": {
                 "height": 18,
@@ -1792,12 +1792,12 @@
                   "fixed": "#fafafa"
                 },
                 "text": {
-                  "fixed": "Traefik Gateway"
+                  "fixed": "Envoy Gateway"
                 }
               }
             },
             {
-              "name": "d_traefik",
+              "name": "d_envoy",
               "type": "text",
               "placement": {
                 "height": 14,
@@ -1834,7 +1834,7 @@
               }
             },
             {
-              "name": "pl_traefik",
+              "name": "pl_envoy",
               "type": "text",
               "placement": {
                 "height": 14,
@@ -1871,7 +1871,7 @@
               }
             },
             {
-              "name": "pv_traefik",
+              "name": "pv_envoy",
               "type": "metric-value",
               "placement": {
                 "height": 14,
@@ -1903,13 +1903,13 @@
                 },
                 "size": 10,
                 "text": {
-                  "field": "p_traefik",
+                  "field": "p_envoy",
                   "mode": "field"
                 }
               }
             },
             {
-              "name": "st_traefik",
+              "name": "st_envoy",
               "type": "metric-value",
               "placement": {
                 "height": 18,
@@ -1924,7 +1924,7 @@
               },
               "background": {
                 "color": {
-                  "field": "h_traefik",
+                  "field": "h_envoy",
                   "fixed": "#22c55e"
                 }
               },
@@ -1942,7 +1942,7 @@
                 },
                 "size": 9,
                 "text": {
-                  "field": "h_traefik",
+                  "field": "h_envoy",
                   "mode": "field"
                 }
               }
@@ -4961,8 +4961,8 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"traefik\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"traefik\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
-          "legendFormat": "Traefik",
+          "expr": "(clamp_max(((sum(last_over_time(kube_pod_status_ready{namespace=~\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)) >= (sum(last_over_time(kube_pod_status_phase{namespace=~\"envoy-gateway\",phase=~\"Running|Pending\"}[5m])) or vector(0))) and ((sum(last_over_time(kube_pod_status_phase{namespace=~\"envoy-gateway\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0), 1)) or (((sum(last_over_time(kube_pod_status_ready{namespace=~\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)) < (sum(last_over_time(kube_pod_status_phase{namespace=~\"envoy-gateway\",phase=~\"Running|Pending\"}[5m])) or vector(0)))) * 0 + 0.5 or (((sum(last_over_time(kube_pod_status_phase{namespace=~\"envoy-gateway\",phase=~\"Running|Pending\"}[5m])) or vector(0)) > 0) and ((sum(last_over_time(kube_pod_status_ready{namespace=~\"envoy-gateway\",condition=\"true\"}[5m])) or vector(0)) == 0)) * 0 or vector(-1)",
+          "legendFormat": "Envoy Gateway",
           "range": true,
           "instant": false,
           "refId": "A"

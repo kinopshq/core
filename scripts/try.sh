@@ -309,7 +309,7 @@ info "demo on context $(active_context), https://*.$dom, release $REF"
 # A real install has none of this: ./install.sh writes your settings into your fork.
 D="$dom" yq -i '.global.domain = strenv(D)' cluster.yaml
 # Platform UIs (ArgoCD, Grafana, Infisical) only answer these IPs: KSTACK_ALLOWED_IPS, else this machine's
-# public IP + the node's private network (kind/minikube: the tunnel reaches Traefik from there).
+# public IP + the node's private network (kind/minikube: the tunnel reaches Envoy Gateway from there).
 allowed=${KSTACK_ALLOWED_IPS:-}
 if [ -z "$allowed" ]; then
   public=$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)
@@ -321,7 +321,7 @@ if [ -z "$allowed" ]; then
     allowed="${allowed:+$allowed,}${ip%.*}.0/24"
   fi
 fi
-A="$allowed" yq -i '.global.platformAccess.allowedIPs = (strenv(A) | split(",") | map(sub(" "; "")) | map(select(. != "")))' cluster.yaml
+A="$allowed" yq -i '.global.platformAccess.allowedIPs = (strenv(A) | split(",") | map(gsub(" "; "")) | map(select(. != "")))' cluster.yaml
 allowed_json=$(yq -o=json -I=0 '.global.platformAccess.allowedIPs' cluster.yaml)
 # Apps added by "first-app" (helm/apps/<name>/, never pushed) keep their HTTPS listener on a re-run
 for f in helm/apps/*/values.yaml; do

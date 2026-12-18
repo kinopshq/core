@@ -28,8 +28,8 @@ app-template:
       parentRefs:
         - group: gateway.networking.k8s.io
           kind: Gateway
-          name: traefik
-          namespace: traefik
+          name: envoy-gateway
+          namespace: envoy-gateway
           # https-<name in gatewayHosts>
           sectionName: https-frontend
       rules:

@@ -15,22 +15,18 @@ argo-cd:
   server:
     ingress:
       enabled: false
-    # https://argocd.<domain>: listener https-argocd of the cluster Gateway (traefik/traefik) gives the hostname
+    # https://argocd.<domain>: listener https-argocd of the cluster Gateway (envoy-gateway/envoy-gateway) gives the hostname
     httproute:
       enabled: true
       parentRefs:
         - group: gateway.networking.k8s.io
           kind: Gateway
-          name: traefik
-          namespace: traefik
+          name: envoy-gateway
+          namespace: envoy-gateway
           sectionName: https-argocd
       rules:
         - matches:
             - path: {type: PathPrefix, value: /}
-          # Only global.platformAccess.allowedIPs (cluster.yaml): templates/platform-access.yaml
-          filters:
-            - type: ExtensionRef
-              extensionRef: {group: traefik.io, kind: Middleware, name: platform-access}
   dex:
     enabled: false
   notifications:
@@ -43,7 +39,7 @@ networkPolicy:
   allow:
     - name: ingress
       from:
-        - traefik
+        - envoy-gateway
       pods:
         app.kubernetes.io/name: argocd-server
       ports:

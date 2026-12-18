@@ -70,8 +70,8 @@ spec:
       - http01:
           gatewayHTTPRoute:
             parentRefs:
-              - name: traefik
-                namespace: traefik
-                sectionName: web
+              - name: envoy-gateway
+                namespace: envoy-gateway
+                sectionName: http
       {{- end }}
 {{- end }}

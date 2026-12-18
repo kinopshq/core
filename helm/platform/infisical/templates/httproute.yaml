@@ -1,5 +1,5 @@
 # https://infisical.<domain>: the upstream chart has no HTTPRoute option.
-# Listener https-infisical of the cluster Gateway (traefik/traefik) gives the hostname.
+# Listener https-infisical of the cluster Gateway (envoy-gateway/envoy-gateway) gives the hostname.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -8,16 +8,12 @@ spec:
   parentRefs:
     - group: gateway.networking.k8s.io
       kind: Gateway
-      name: traefik
-      namespace: traefik
+      name: envoy-gateway
+      namespace: envoy-gateway
       sectionName: https-infisical
   rules:
     - matches:
         - path: {type: PathPrefix, value: /}
-      # Only global.platformAccess.allowedIPs (cluster.yaml): templates/platform-access.yaml
-      filters:
-        - type: ExtensionRef
-          extensionRef: {group: traefik.io, kind: Middleware, name: platform-access}
       backendRefs:
         - group: ""
           kind: Service

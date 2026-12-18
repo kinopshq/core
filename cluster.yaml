@@ -6,8 +6,7 @@ global:
   domain: example.com
   # ClusterIssuer of the Gateway certificates: selfsigned-ca | letsencrypt
   issuer: selfsigned-ca
-  ingressClass: traefik
-  # Apps exposed on the Gateway (traefik/traefik): one HTTPS listener + certificate <app>.<domain> each.
+  # Apps exposed on the Gateway (envoy-gateway/envoy-gateway): one HTTPS listener + certificate <app>.<domain> each.
   # Your own app in helm/apps/<app>: add it here, then an HTTPRoute (see examples/postgres-api, docs/BOOTSTRAP-APP.md).
   gatewayHosts:
     - argocd
@@ -38,23 +37,16 @@ global:
       environments: [dev, staging, prod]
       credentialsSecret: infisical-universal-auth
 
-# Per-component settings (key = upstream chart name, same as in helm/platform/<component>/values.yaml).
-traefik:
+# Per-component settings (wrapper keys like envoyGateway, or upstream chart keys like gateway-helm).
+envoyGateway:
   service:
-    spec:
-      # LoadBalancer (cloud, k3s, minikube tunnel, Cilium L2) | NodePort
-      type: LoadBalancer
-  # Behind a proxy (Cloudflare, Cloudflare tunnel: pod CIDR 10.42.0.0/16, load balancer): its IPs/CIDRs.
-  # Traefik then reads the client IP from X-Forwarded-For (global.platformAccess uses it).
-  ports:
-    websecure:
-      forwardedHeaders:
-        trustedIPs: []
-  # NodePort only: the IP your browser uses to reach the node
-  # providers:
-  #   kubernetesIngress:
-  #     publishedService: {enabled: false}
-  #     ingressEndpoint: {ip: 192.168.1.10}
+    # LoadBalancer (cloud, k3s, minikube tunnel, Cilium L2) | NodePort
+    type: LoadBalancer
+  # Behind a proxy (Cloudflare, reverse proxy, load balancer): its narrow IPs/CIDRs.
+  # Envoy then reads the client IP from X-Forwarded-For (global.platformAccess uses it).
+  # Avoid trusting a full pod CIDR on multi-tenant clusters (any pod could spoof X-Forwarded-For).
+  # Without an upstream proxy, keep externalTrafficPolicy: Local so platformAccess sees real client IPs.
+  trustedProxies: []
 
 # OpenEBS hostpath as the default StorageClass (cluster without one)
 # openebs:

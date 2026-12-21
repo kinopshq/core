@@ -13,6 +13,7 @@ scripts/           one-line install / try scripts
 hack/              repo checks (validate, network policies)
 docs/              guides
 cluster.yaml       your cluster settings (domain, options)
+trusted-ips.yaml   IPs/CIDRs allowed to reach HTTPS routes on the Gateway
 install.sh         bootstrap: doctor, install
 ```
 
@@ -76,6 +77,7 @@ dependencies:
 - **Change settings:** edit `values.yaml` (keys go under the wrapper key like `envoyGateway:` or the dependency name like `gateway-helm:`), push.
 - **Bump the upstream chart:** change `version` in `Chart.yaml`, push.
 - **Cluster-wide settings** (domain, options): `cluster.yaml`, passed to every component.
+- **Trusted IPs**: `trusted-ips.yaml`, passed to every component and enforced centrally on HTTPS Gateway listeners by `helm/platform/envoy-gateway/templates/security-policy.yaml` (override per public app with an `HTTPRoute` `SecurityPolicy` using `defaultAction: Allow`).
 
 ## helm/apps/
 

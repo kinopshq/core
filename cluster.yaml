@@ -12,11 +12,7 @@ global:
     - argocd
     - infisical
     - grafana
-  # Platform UIs (ArgoCD, Grafana, Infisical): only these IPs/CIDRs get in, others get 403.
-  # Your own apps in helm/apps/ are not affected. Empty = closed: add your IP, then git push.
-  # Allow everyone (not recommended): [0.0.0.0/0]
-  platformAccess:
-    allowedIPs: []
+  # Trusted IPs for HTTPS routes live in /trusted-ips.yaml (empty = closed, HTTP 403).
   tls:
     # selfsigned | letsencrypt-http01 | letsencrypt-dns01 (then issuer: letsencrypt)
     issuer: selfsigned
@@ -43,9 +39,9 @@ envoyGateway:
     # LoadBalancer (cloud, k3s, minikube tunnel, Cilium L2) | NodePort
     type: LoadBalancer
   # Behind a proxy (Cloudflare, reverse proxy, load balancer): its narrow IPs/CIDRs.
-  # Envoy then reads the client IP from X-Forwarded-For (global.platformAccess uses it).
+  # Envoy then reads the client IP from X-Forwarded-For (trusted-ips.yaml uses it).
   # Avoid trusting a full pod CIDR on multi-tenant clusters (any pod could spoof X-Forwarded-For).
-  # Without an upstream proxy, keep externalTrafficPolicy: Local so platformAccess sees real client IPs.
+  # Without an upstream proxy, keep externalTrafficPolicy: Local so trusted-ips.yaml sees real client IPs.
   trustedProxies: []
 
 # OpenEBS hostpath as the default StorageClass (cluster without one)

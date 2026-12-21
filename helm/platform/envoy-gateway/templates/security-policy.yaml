@@ -1,0 +1,74 @@
+{{- $rawHosts := (dig "gatewayHosts" list (.Values.global | default dict)) | default list -}}
+{{- $hosts := list -}}
+{{- range $rawHosts -}}
+  {{- if not (kindIs "invalid" .) -}}
+    {{- $h := trim (toString .) -}}
+    {{- if $h -}}
+      {{- $hosts = append $hosts $h -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $hosts = uniq $hosts -}}
+{{- if $hosts -}}
+{{- $trusted := (dig "allowed" list (.Values.trustedIPs | default dict)) | default list -}}
+{{- $pa := (dig "platformAccess" dict (.Values.global | default dict)) | default dict -}}
+{{- $legacy := (dig "allowedIPs" list $pa) | default list -}}
+{{- $raw := concat $trusted $legacy -}}
+{{- $cidrs := list -}}
+{{- range $raw -}}
+  {{- if not (kindIs "invalid" .) -}}
+    {{- $ip := trim (toString .) -}}
+    {{- if $ip -}}
+      {{- if contains "/" $ip -}}
+        {{- $cidrs = append $cidrs $ip -}}
+      {{- else if contains ":" $ip -}}
+        {{- $cidrs = append $cidrs (printf "%s/128" $ip) -}}
+      {{- else -}}
+        {{- $cidrs = append $cidrs (printf "%s/32" $ip) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $cidrs = uniq $cidrs -}}
+{{- $chunkSize := 16 -}}
+{{- $total := len $hosts -}}
+{{- range $idx, $chunkStart := untilStep 0 $total $chunkSize -}}
+{{- $chunkEnd := int (add $chunkStart $chunkSize) -}}
+{{- if gt $chunkEnd $total -}}{{- $chunkEnd = $total -}}{{- end -}}
+{{- $chunk := slice $hosts (int $chunkStart) $chunkEnd -}}
+{{- if gt $idx 0 }}
+---
+{{- end }}
+# Default IP allowlist for HTTPS listeners on Gateway/envoy-gateway, from /trusted-ips.yaml.
+# Targets only https-<host> listeners so port 80 stays open for ACME HTTP-01 and HTTPS redirects.
+# Empty list = allow nothing (HTTP 403, fail-closed).
+# To expose one app publicly, attach a SecurityPolicy (defaultAction: Allow) to its HTTPRoute.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: {{ if eq $idx 0 }}trusted-ips{{ else }}trusted-ips-{{ add $idx 1 }}{{ end }}
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  targetRefs:
+    {{- range $chunk }}
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-gateway
+      sectionName: https-{{ . }}
+    {{- end }}
+  authorization:
+    defaultAction: Deny
+    {{- if $cidrs }}
+    rules:
+      - name: allow-trusted-ips
+        action: Allow
+        principal:
+          clientCIDRs:
+            {{- range $cidrs }}
+            - {{ . | quote }}
+            {{- end }}
+    {{- end }}
+{{- end -}}
+{{- end }}

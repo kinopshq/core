@@ -77,9 +77,12 @@ trap on_exit EXIT
 summary() { echo "$*"; [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "$*" >> "$GITHUB_STEP_SUMMARY"; }
 
 render() { # <root> <chart>: rendered manifests, CRDs included
-  local d=$1/helm/platform/$2
+  local d=$1/helm/platform/$2 extra=()
+  if [ -f "$1/trusted-ips.yaml" ]; then
+    extra=(-f "$1/trusted-ips.yaml")
+  fi
   helm dependency build "$d" >/dev/null 2>&1 || helm dependency update "$d" >/dev/null
-  helm template "$2" "$d" -n "$(ns_of "$1" "$2")" -f "$1/cluster.yaml" --include-crds
+  helm template "$2" "$d" -n "$(ns_of "$1" "$2")" -f "$1/cluster.yaml" ${extra[@]+"${extra[@]}"} --include-crds
 }
 
 apply_crds() { # <root> <chart>: like ArgoCD, apply (and upgrade) CRDs; Helm never upgrades crds/
@@ -103,10 +106,13 @@ deploy() { # <root> <chart>
   # Helm v4 --wait uses kstatus and waits for CRs (e.g. infisical-* ClusterSecretStores, which stay
   # InProgress until Infisical creates the identity). --wait=legacy restores Helm v3 workload-only wait;
   # ready() below checks CRs explicitly.
-  local wait_flag=--wait
+  local wait_flag=--wait extra=()
+  if [ -f "$1/trusted-ips.yaml" ]; then
+    extra=(-f "$1/trusted-ips.yaml")
+  fi
   helm version --short 2>/dev/null | grep -q '^v4\.' && wait_flag=--wait=legacy
   for i in 1 2 3; do # admission webhooks of a fresh operator may need a few seconds
-    helm upgrade --install "$2" "$1/helm/platform/$2" -n "$cns" -f "$1/cluster.yaml" \
+    helm upgrade --install "$2" "$1/helm/platform/$2" -n "$cns" -f "$1/cluster.yaml" ${extra[@]+"${extra[@]}"} \
       --skip-crds "$wait_flag" --timeout "$TIMEOUT" && return 0
     [ "$i" = 3 ] || sleep 20
   done

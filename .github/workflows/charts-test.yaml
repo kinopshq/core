@@ -49,8 +49,8 @@ jobs:
           else
             files=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo ALL)
           fi
-          # Shared inputs (CI, cluster.yaml) => test every chart.
-          if [ "$files" = ALL ] || grep -qE '^(cluster\.yaml|hack/|\.github/workflows/charts-test\.yaml)' <<<"$files"; then
+          # Shared inputs (CI, cluster.yaml, trusted-ips.yaml) => test every chart.
+          if [ "$files" = ALL ] || grep -qE '^(cluster\.yaml|trusted-ips\.yaml|hack/|\.github/workflows/charts-test\.yaml)' <<<"$files"; then
             charts="$all"
           else
             charts=$(grep -oE '^helm/(platform|apps)/[^/]+' <<<"$files" | sort -u || true)
@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           n=$(basename "$CHART")
-          helm template "$n" "$CHART" -n "$n" -f cluster.yaml --include-crds > /tmp/rendered.yaml
+          helm template "$n" "$CHART" -n "$n" -f cluster.yaml -f trusted-ips.yaml --include-crds > /tmp/rendered.yaml
           kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.33.0 \
                 -schema-location default \
                 -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \

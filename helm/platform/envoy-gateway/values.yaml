@@ -43,7 +43,7 @@ envoyGateway:
   service:
     # LoadBalancer (cloud, k3s, minikube tunnel, Cilium L2) | NodePort
     type: LoadBalancer
-    # Local keeps the real client IP. Required for platformAccess IP allowlist and access logs.
+    # Local keeps the real client IP. Required for trustedIPs IP allowlist and access logs.
     externalTrafficPolicy: Local
     annotations: {}
   # Behind a proxy (Cloudflare, reverse proxy, load balancer): its narrow IPs/CIDRs.
@@ -56,3 +56,8 @@ envoyGateway:
       memory: 128Mi
     limits:
       memory: 512Mi
+
+# Default fallback when rendering standalone without -f trusted-ips.yaml.
+# Override in /trusted-ips.yaml (ArgoCD passes it after cluster.yaml).
+trustedIPs:
+  allowed: []

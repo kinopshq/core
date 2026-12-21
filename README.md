@@ -141,19 +141,21 @@ resources:
   - my-apps/appset.yaml
 ```
 
-## Platform access
+## Trusted IPs
 
-ArgoCD, Grafana and Infisical are closed by default (403).
+Every HTTPS route on the Gateway is protected by a centralized Envoy Gateway `SecurityPolicy` driven by `trusted-ips.yaml` (fail-closed HTTP 403 when empty; port 80 stays open for Let's Encrypt HTTP-01 and HTTPS redirects).
 
-Open them to your IP in `cluster.yaml`, then `git push`:
+`./install.sh` auto-detects your IP on first install (`./install.sh configure` to change it). To edit it manually, update `trusted-ips.yaml` and `git push`:
 
 ```yaml
-global:
-  platformAccess:
-    allowedIPs: [203.0.113.7/32]
+trustedIPs:
+  allowed:
+    - 203.0.113.7/32
 ```
 
-Behind Cloudflare or a load balancer, also add the proxy IPs:
+To expose one specific app publicly while keeping everything else restricted, attach a `SecurityPolicy` with `defaultAction: Allow` to its `HTTPRoute` (see [docs/BOOTSTRAP-APP.md](docs/BOOTSTRAP-APP.md)).
+
+Behind Cloudflare or a load balancer, also add the proxy IPs in `cluster.yaml`:
 
 ```yaml
 envoyGateway:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # kinops Community installer (free, Apache-2.0). Run it from a clone of YOUR fork (or curl .../scripts/install.sh | bash).
-# First run (cluster.yaml still on example.com) asks a few questions, writes cluster.yaml + argocd/, commits and pushes.
+# First run (cluster.yaml still on example.com) asks a few questions, writes cluster.yaml + trusted-ips.yaml + argocd/, commits and pushes.
 #   ./install.sh             configure if needed, then install (default)
 #   ./install.sh configure   ask the questions again, commit, push, install
 #   ./install.sh doctor      check the cluster and the repo
@@ -11,6 +11,7 @@
 # KSTACK_VERBOSE=1 shows every step in detail.
 # Everything it uses is in Git, nothing is generated:
 #   cluster.yaml             your settings (domain, TLS...), passed to every chart
+#   trusted-ips.yaml         IPs/CIDRs allowed to reach HTTPS routes on the Gateway
 #   argocd/app-of-apps.yaml  the repo/branch ArgoCD follows (same URL in argocd/applications/*/appset.yaml)
 #   argocd/applications/platform/appset.yaml   components + namespace: comment out an entry to disable it
 # After that, ArgoCD applies whatever you push.
@@ -23,7 +24,7 @@
 #   EXTERNAL_DNS_API_TOKEN            if the external-dns component is enabled
 #
 # What `./install.sh` (install) does, in order:
-#   1. setup              first run only: questions, write cluster.yaml + argocd/, commit and push
+#   1. setup              first run only: questions, write cluster.yaml + trusted-ips.yaml + argocd/, commit and push
 #   2. doctor             checks: tools, cluster, Git repo, domain, TLS
 #   3. bootstrap_secrets  the secrets ArgoCD cannot create (DNS01 / external-dns API tokens)
 #   4. internal_dns       sslip.io / nip.io: CoreDNS resolves *.<domain> to Envoy Gateway inside the cluster
@@ -37,6 +38,7 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CONFIG="$ROOT/cluster.yaml"
+TRUSTED_IPS="$ROOT/trusted-ips.yaml"
 APP="$ROOT/argocd/app-of-apps.yaml"
 APPSET="$ROOT/argocd/applications/platform/appset.yaml"
 PACK=community
@@ -423,8 +425,136 @@ run_timeout() {
 }
 b64() { base64 | tr -d '\n'; }
 
-# global.platformAccess.allowedIPs of cluster.yaml, comma-separated
-allowed_ips() { yq -r '.global.platformAccess.allowedIPs // [] | join(",")' "$CONFIG"; }
+# Merged & deduplicated trustedIPs.allowed (trusted-ips.yaml) + legacy global.platformAccess.allowedIPs (cluster.yaml), comma-separated
+allowed_ips() {
+  local raw="" legacy="" item out="" nl=$'\n'
+  if [ -f "$TRUSTED_IPS" ]; then
+    raw=$(yq -r '.trustedIPs.allowed // [] | map(select(. != null)) | .[]' "$TRUSTED_IPS" 2>/dev/null || true)
+  fi
+  if [ -f "$CONFIG" ]; then
+    legacy=$(yq -r '.global.platformAccess.allowedIPs // [] | map(select(. != null)) | .[]' "$CONFIG" 2>/dev/null || true)
+    if [ -n "$legacy" ]; then
+      raw="${raw:+$raw$nl}$legacy"
+    fi
+  fi
+  while IFS= read -r item; do
+    item=$(printf '%s' "$item" | tr -d '[:space:]')
+    [ -n "$item" ] || continue
+    if [[ ",$out," != *",$item,"* ]]; then
+      out="${out:+$out,}$item"
+    fi
+  done <<<"$raw"
+  printf '%s' "$out"
+}
+
+# validate_ip_or_cidr VALUE: 0 if VALUE is a valid IPv4/IPv6 address or CIDR, 1 otherwise (bash 3.2 safe).
+validate_ip_or_cidr() {
+  local entry=$1 addr prefix="" re_ipv4 re_ipv6 re_num o1 o2 o3 o4
+  re_ipv4='^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+  re_ipv6='^[0-9A-Fa-f:]+$'
+  re_num='^(0|[1-9][0-9]{0,2})$'
+  if [[ "$entry" == */* ]]; then
+    addr=${entry%%/*}
+    prefix=${entry#*/}
+    if [[ "$prefix" == */* ]] || ! [[ "$prefix" =~ $re_num ]]; then
+      return 1
+    fi
+  else
+    addr=$entry
+  fi
+  if [[ "$addr" =~ $re_ipv4 ]]; then
+    IFS=. read -r o1 o2 o3 o4 <<<"$addr"
+    if ! [[ "$o1" =~ $re_num ]] || ! [[ "$o2" =~ $re_num ]] || ! [[ "$o3" =~ $re_num ]] || ! [[ "$o4" =~ $re_num ]]; then
+      return 1
+    fi
+    if [ "$((10#$o1))" -gt 255 ] || [ "$((10#$o2))" -gt 255 ] || [ "$((10#$o3))" -gt 255 ] || [ "$((10#$o4))" -gt 255 ]; then
+      return 1
+    fi
+    if [ -n "$prefix" ] && [ "$((10#$prefix))" -gt 32 ]; then
+      return 1
+    fi
+    return 0
+  fi
+  if [[ "$addr" =~ $re_ipv6 ]] && [[ "$addr" == *:* ]] && [[ "$addr" != *:::* ]]; then
+    if [[ "$addr" == :* && "$addr" != ::* ]]; then
+      return 1
+    fi
+    if [[ "$addr" == *: && "$addr" != *:: ]]; then
+      return 1
+    fi
+    local stripped=${addr//::/}
+    if [ "$(( ${#addr} - ${#stripped} ))" -gt 2 ]; then
+      return 1
+    fi
+    local parts=() part count=0 re_hex='^[0-9A-Fa-f]{1,4}$'
+    IFS=: read -ra parts <<<"$addr"
+    for part in ${parts[@]+"${parts[@]}"}; do
+      if [ -z "$part" ]; then
+        continue
+      fi
+      [[ "$part" =~ $re_hex ]] || return 1
+      count=$((count + 1))
+    done
+    if [[ "$addr" == *::* ]]; then
+      [ "$count" -le 7 ] || return 1
+    else
+      [ "$count" -eq 8 ] || return 1
+    fi
+    if [ -n "$prefix" ] && [ "$((10#$prefix))" -gt 128 ]; then
+      return 1
+    fi
+    return 0
+  fi
+  return 1
+}
+
+# validate_trusted_ips_list RAW: prints normalized comma-separated IP/CIDR list (empty for "none"),
+# or returns 1 and prints the first invalid token on stderr.
+validate_trusted_ips_list() {
+  local raw=$1 cleaned out="" item
+  cleaned=$(printf '%s' "$raw" | tr -d '[:space:]')
+  case "$cleaned" in
+    ""|none|NONE|None)
+      printf ''
+      return 0
+      ;;
+  esac
+  local items=()
+  IFS=, read -ra items <<<"$cleaned"
+  for item in ${items[@]+"${items[@]}"}; do
+    [ -n "$item" ] || continue
+    if ! validate_ip_or_cidr "$item"; then
+      printf '%s' "$item" >&2
+      return 1
+    fi
+    out="${out:+$out,}$item"
+  done
+  printf '%s' "$out"
+}
+
+# detect_trusted_ips [NODE_IP]: public IP (/32 or /128) + local RFC1918 /24 when applicable.
+detect_trusted_ips() {
+  local node_ip=${1:-} public="" detected="" private lan
+  public=$(curl -fsSL --max-time 4 https://api.ipify.org 2>/dev/null || true)
+  public=$(printf '%s' "$public" | tr -d '[:space:]')
+  if [ -n "$public" ] && [[ "$public" != */* ]] && validate_ip_or_cidr "$public"; then
+    case "$public" in
+      0.0.0.0|::|::1|127.*) ;;
+      *:*) detected="$public/128" ;;
+      *)   detected="$public/32" ;;
+    esac
+  fi
+  private='^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)'   # in a variable: bash 3.2 cannot parse ( ) inline
+  if [[ "$node_ip" != */* ]] && [[ "$node_ip" =~ $private ]] && validate_ip_or_cidr "$node_ip"; then
+    lan="${node_ip%.*}.0/24"
+    if [ -z "$detected" ]; then
+      detected="$lan"
+    elif [[ ",$detected," != *",$lan,"* ]]; then
+      detected="$detected,$lan"
+    fi
+  fi
+  printf '%s' "$detected"
+}
 
 # Components ArgoCD will deploy: the entries of the platform ApplicationSet list, + helm/apps/*.
 enabled_components() {
@@ -575,8 +705,8 @@ doctor() {
   if [ -n "${KSTACK_DEMO:-}" ]; then
     ok "demo mode: local settings, ArgoCD follows the public release"
   elif git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    if [ -n "$(git -C "$ROOT" status --porcelain -- cluster.yaml argocd helm 2>/dev/null)" ]; then
-      ko "uncommitted changes in $ROOT (cluster.yaml, argocd/, helm/): ArgoCD only sees Git. Commit and push them: git -C $ROOT commit -am 'my settings' && git -C $ROOT push"
+    if [ -n "$(git -C "$ROOT" status --porcelain -- cluster.yaml trusted-ips.yaml argocd helm 2>/dev/null)" ]; then
+      ko "uncommitted changes in $ROOT (cluster.yaml, trusted-ips.yaml, argocd/, helm/): ArgoCD only sees Git. Commit and push them: git -C $ROOT add cluster.yaml trusted-ips.yaml argocd helm && git -C $ROOT commit -m 'my settings' && git -C $ROOT push"
       fail=1
     else
       local remote_sha head_sha
@@ -631,15 +761,15 @@ doctor() {
       ;;
   esac
 
-  # Who can open the platform UIs (ArgoCD, Grafana, Infisical)
+  # Who can reach HTTPS routes on the Gateway (trusted-ips.yaml)
   local allowed
   allowed=$(allowed_ips)
   if [ -z "$allowed" ]; then
-    warn "platform UIs (ArgoCD, Grafana, Infisical) are closed: add your IP to global.platformAccess.allowedIPs in $CONFIG, then git push"
-  elif [[ ",$allowed," == *",0.0.0.0/0,"* ]]; then
-    warn "platform UIs open to the whole Internet (global.platformAccess.allowedIPs: 0.0.0.0/0)"
+    warn "HTTPS routes are closed (HTTP 403): add your IP to trustedIPs.allowed in $TRUSTED_IPS, then git push"
+  elif [[ ",$allowed," == *",0.0.0.0/0,"* ]] || [[ ",$allowed," == *",::/0,"* ]]; then
+    warn "HTTPS routes open to the whole Internet ($TRUSTED_IPS: $allowed)"
   else
-    ok "platform UIs allowed from: $allowed"
+    ok "HTTPS routes allowed from: $allowed ($TRUSTED_IPS)"
   fi
   if [ "$fail" -eq 0 ]; then
     ok "doctor: OK"
@@ -650,11 +780,15 @@ doctor() {
 }
 
 # ---------------------------------------------------------------- install
-# Install helm/platform/<name> once with Helm, exactly like ArgoCD will (values.yaml + cluster.yaml);
+# Install helm/platform/<name> once with Helm, exactly like ArgoCD will (values.yaml + cluster.yaml + trusted-ips.yaml);
 # same release name, so ArgoCD takes it over.
 helm_bootstrap() {
   local name=$1 ns=$2 out attempt
+  local extra_values=()
   shift 2
+  if [ -f "$TRUSTED_IPS" ]; then
+    extra_values=(-f "$TRUSTED_IPS")
+  fi
   # GitHub-hosted chart downloads sometimes fail (5xx): retry before giving up
   for attempt in 1 2 3 4 5; do
     out=$(helm dependency update "$ROOT/helm/platform/$name" 2>&1) && break
@@ -666,7 +800,7 @@ helm_bootstrap() {
     sleep $((attempt * 10))
   done
   if ! out=$(helm upgrade --install "$name" "$ROOT/helm/platform/$name" -n "$ns" --create-namespace \
-    -f "$CONFIG" "$@" --wait --timeout 10m 2>&1); then
+    -f "$CONFIG" ${extra_values[@]+"${extra_values[@]}"} "$@" --wait --timeout 10m 2>&1); then
     clear_busy_line
     printf '%s\n' "$out" | tail -20 >&2
     die "helm install of $name failed (details above)"
@@ -1202,9 +1336,9 @@ access_hint() {
     return 0
   fi
   if [ -n "${KSTACK_DEMO:-}" ]; then   # the demo allows it, unless KSTACK_ALLOWED_IPS replaced the list
-    warn "Platform UIs answer 403 to that tunnel: run the demo again with KSTACK_ALLOWED_IPS=$docker_net"
+    warn "HTTPS routes answer 403 to that tunnel: run the demo again with KSTACK_ALLOWED_IPS=$docker_net"
   else
-    warn "Platform UIs answer 403 to that tunnel: add $docker_net to global.platformAccess.allowedIPs ($CONFIG)"
+    warn "HTTPS routes answer 403 to that tunnel: add $docker_net to trustedIPs.allowed ($TRUSTED_IPS)"
   fi
 }
 
@@ -1469,30 +1603,30 @@ summary() {
     printf '%s\n' "$out"
   fi
   printf '\n  %sSaved to %s (no passwords)%s\n' "$COLOR_DIM" "$ROOT/kstack-access.txt" "$COLOR_RESET"
-  section "Platform access"
+  section "Trusted IPs"
   if [ -z "$(allowed_ips)" ]; then
-    warn "ArgoCD, Grafana and Infisical are closed (403 for everyone)"
+    warn "HTTPS routes are closed (403 for everyone)"
     printf '\n  Access now:\n'
     printf '  %s%-10s %-24s %s%s\n' "$COLOR_BOLD" "UI" "URL" "COMMAND" "$COLOR_RESET"
     printf '  %-10s %-24s %s\n' \
       ArgoCD https://localhost:8080 "kubectl -n argocd port-forward svc/argocd-server 8080:443" \
       Grafana http://localhost:8081 "kubectl -n monitoring port-forward svc/monitoring-grafana 8081:80" \
       Infisical http://localhost:8082 "kubectl -n infisical port-forward svc/infisical-infisical-standalone-infisical 8082:8080"
-    printf '\n  Open them to your IP in %s, then git push:\n' "$CONFIG"
-    printf '    global:\n      platformAccess:\n        allowedIPs: [<your-ip>/32]\n'
-    printf '\n  Behind Cloudflare or a load balancer: README > Platform access\n\n'
+    printf '\n  Open them to your IP in %s, then git push:\n' "$TRUSTED_IPS"
+    printf '    trustedIPs:\n      allowed:\n        - <your-ip>/32\n'
+    printf '\n  Behind Cloudflare or a load balancer: README > Trusted IPs\n\n'
   else
-    info "ArgoCD, Grafana and Infisical only answer: $(allowed_ips)"
+    info "HTTPS routes only answer: $(allowed_ips) ($TRUSTED_IPS)"
   fi
   if [ -z "${KSTACK_DEMO:-}" ]; then
-    info "To change anything: edit $CONFIG or $ROOT/helm/, then git push"
+    info "To change anything: edit $CONFIG, $TRUSTED_IPS or $ROOT/helm/, then git push"
   fi
   return 0
 }
 
 # ---------------------------------------------------------------- configure (first run)
 # When cluster.yaml still has example.com (or ArgoCD does not follow this clone yet), or with `configure`:
-# ask a few questions, write cluster.yaml + argocd/, show the diff, commit and push. Never in demo mode (try.sh).
+# ask a few questions, write cluster.yaml + trusted-ips.yaml + argocd/, show the diff, commit and push. Never in demo mode (try.sh).
 
 # can_prompt: is there a terminal to ask questions on (also true under curl | bash)?
 can_prompt() { { : </dev/tty; } 2>/dev/null; }
@@ -1540,19 +1674,63 @@ setup() {
   fi
   KSTACK_IP=$(ask "${KSTACK_IP:-}" "IP your browser uses to reach the cluster (Envoy Gateway node / LB)" "$ip")
   KSTACK_CILIUM=$(ask "${KSTACK_CILIUM:-}" "Install Cilium (only for a cluster created WITHOUT a CNI) true/false" false)
-  # Platform UIs: closed by default (allowedIPs: []), or KSTACK_ALLOWED_IPS, or the current list
-  KSTACK_ALLOWED_IPS=${KSTACK_ALLOWED_IPS:-$(allowed_ips)}
+  # Trusted IPs for HTTPS routes: KSTACK_ALLOWED_IPS, else current list, else auto-detected (public /32 + local RFC1918 /24).
+  # Type "none" (or KSTACK_ALLOWED_IPS=none) for fail-closed [].
+  local default_ips raw_ips validated_ips bad_ip
+  if [ -n "${KSTACK_ALLOWED_IPS:-}" ]; then
+    if ! validated_ips=$(validate_trusted_ips_list "$KSTACK_ALLOWED_IPS" 2>&1); then
+      die "invalid IP or CIDR in KSTACK_ALLOWED_IPS: $validated_ips (expected e.g. 203.0.113.7/32, 192.168.1.0/24, or 'none')"
+    fi
+    KSTACK_ALLOWED_IPS=$validated_ips
+  else
+    default_ips=$(allowed_ips)
+    if [ -z "$default_ips" ]; then
+      default_ips=$(detect_trusted_ips "$KSTACK_IP")
+    fi
+    if [ -n "${KSTACK_YES:-}" ] || ! can_prompt; then
+      if ! validated_ips=$(validate_trusted_ips_list "$default_ips" 2>&1); then
+        die "invalid default IP or CIDR: $validated_ips"
+      fi
+      KSTACK_ALLOWED_IPS=$validated_ips
+    else
+      while :; do
+        raw_ips=""
+        read -r -p "  ${COLOR_PROMPT}Trusted IPs for HTTPS routes (comma-separated, 'none' to close all)${COLOR_STDERR_RESET} [${default_ips:-none}]: " raw_ips </dev/tty || true
+        if [ -z "$raw_ips" ]; then
+          raw_ips=$default_ips
+        fi
+        if validated_ips=$(validate_trusted_ips_list "$raw_ips" 2>&1); then
+          KSTACK_ALLOWED_IPS=$validated_ips
+          break
+        fi
+        bad_ip=$validated_ips
+        warn "invalid IP or CIDR: $bad_ip (expected e.g. 203.0.113.7/32, 192.168.1.0/24, 2001:db8::/64, or 'none')"
+      done
+    fi
+  fi
   local dom=${KSTACK_DOMAIN:-${KSTACK_IP}.sslip.io} tls=selfsigned issuer=selfsigned-ca
   if [ -n "$KSTACK_EMAIL" ]; then
     tls=letsencrypt-http01
     issuer=letsencrypt
   fi
 
-  # 1. cluster.yaml: your settings
+  # 1. cluster.yaml and trusted-ips.yaml: your settings
   D="$dom" T="$tls" I="$issuer" E="${KSTACK_EMAIL:-admin@$dom}" yq -i '
     .global.domain = strenv(D) | .global.tls.issuer = strenv(T) | .global.issuer = strenv(I) |
-    .global.tls.email = strenv(E)' "$CONFIG"
-  A="$KSTACK_ALLOWED_IPS" yq -i '.global.platformAccess.allowedIPs = (strenv(A) | split(",") | map(gsub(" "; "")) | map(select(. != "")))' "$CONFIG"
+    .global.tls.email = strenv(E) | del(.global.platformAccess)' "$CONFIG"
+  if [ ! -f "$TRUSTED_IPS" ]; then
+    cat >"$TRUSTED_IPS" <<'EOF'
+# trusted-ips.yaml: IPs and CIDRs allowed to reach HTTPS routes on the Gateway.
+# Edit, git push, and ArgoCD updates the Envoy Gateway SecurityPolicy automatically.
+# ./install.sh fills this in on first install (./install.sh configure to change it).
+# Empty = closed (HTTP 403). Bare IPs become /32 (IPv4) or /128 (IPv6).
+# Allow everyone (not recommended): add - 0.0.0.0/0
+# To expose a specific app publicly, attach a SecurityPolicy (defaultAction: Allow) to its HTTPRoute.
+trustedIPs:
+  allowed: []
+EOF
+  fi
+  A="$KSTACK_ALLOWED_IPS" yq -i '.trustedIPs.allowed = (strenv(A) | split(",") | map(sub("^[[:space:]]+"; "") | sub("[[:space:]]+$"; "")) | map(select(. != "")))' "$TRUSTED_IPS"
   # 2. argocd/: ArgoCD follows your fork
   R="$origin" B="$branch" yq -i '.spec.source.repoURL = strenv(R) | .spec.source.targetRevision = strenv(B)' "$APP"
   local f
@@ -1576,13 +1754,13 @@ setup() {
   fi
 
   # 4. commit and push (after a confirmation when someone is at the terminal)
-  if [ -z "$(git -C "$ROOT" status --porcelain -- cluster.yaml argocd)" ]; then
+  if [ -z "$(git -C "$ROOT" status --porcelain -- cluster.yaml trusted-ips.yaml argocd)" ]; then
     ok "nothing to change"
     return 0
   fi
   info "changes to your fork:"
   git -C "$ROOT" --no-pager diff --stat
-  git -C "$ROOT" --no-pager diff -- cluster.yaml argocd/app-of-apps.yaml
+  git -C "$ROOT" --no-pager diff -- cluster.yaml trusted-ips.yaml argocd/app-of-apps.yaml
   if [ -z "${KSTACK_YES:-}" ] && can_prompt; then
     local answer
     read -r -p "  ${COLOR_PROMPT}Commit and push to ${origin} (${branch})?${COLOR_STDERR_RESET} [Y/n]: " answer </dev/tty || true
@@ -1591,7 +1769,7 @@ setup() {
       *) die "nothing pushed. Your edited fork is in $ROOT: push it, then run ./install.sh there" ;;
     esac
   fi
-  push_fork "$branch" "kinops: my settings (domain $dom)" cluster.yaml argocd
+  push_fork "$branch" "kinops: my settings (domain $dom)" cluster.yaml trusted-ips.yaml argocd
   ok "pushed: $(git -C "$ROOT" log -1 --format='%h %s')"
 }
 # push_fork BRANCH MESSAGE PATH...: commit PATHs, push to the fork (GIT_USERNAME/GIT_TOKEN if set)

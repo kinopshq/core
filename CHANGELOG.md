@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.6.1](https://github.com/kinopshq/core/compare/v0.6.0...v0.6.1) (2026-12-21)
+
+
+### Features
+
+* **envoy-gateway:** centralize trusted IPs in trusted-ips.yaml and auto-detect on install ([#213](https://github.com/kinopshq/core/issues/213)) ([85199d3](https://github.com/kinopshq/core/commit/85199d3440a1a6511cb4b24b7f300bd017f9d5a4))
+
+
+### Dependencies
+
+* **cert-manager:** update helm release cert-manager to v1.22.0 ([#210](https://github.com/kinopshq/core/issues/210)) ([5b7633e](https://github.com/kinopshq/core/commit/5b7633e03a4b895d2e53022b2c725ecdba1c2bc1))
+* **cilium:** update helm release cilium to v1.20.6 ([#209](https://github.com/kinopshq/core/issues/209)) ([1577d2e](https://github.com/kinopshq/core/commit/1577d2e5692a8e7682cbb19b07a75d43e264ca78))
+* **external-secrets:** update helm release external-secrets to v3 ([#212](https://github.com/kinopshq/core/issues/212)) ([945b48c](https://github.com/kinopshq/core/commit/945b48cd57fb13a051479fe16a7cd8e3fefbfdbc))
+* **monitoring:** update monitoring (platform) ([#211](https://github.com/kinopshq/core/issues/211)) ([01387d3](https://github.com/kinopshq/core/commit/01387d3a1de9500f62a395ca96be6b2d55d1e77e))
+
+
+### Documentation
+
+* **readme:** add transparent Core lockup and dynamic badges ([#206](https://github.com/kinopshq/core/issues/206)) ([40cf407](https://github.com/kinopshq/core/commit/40cf40790a667cfaaad59e9def833fcd83ca38dc))
+
 ## [0.6.0](https://github.com/kinopshq/core/compare/v0.5.11...v0.6.0) (2026-12-18)
 
 

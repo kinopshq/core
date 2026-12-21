@@ -1,0 +1,8 @@
+# trusted-ips.yaml: IPs and CIDRs allowed to reach HTTPS routes on the Gateway.
+# Edit, git push, and ArgoCD updates the Envoy Gateway SecurityPolicy automatically.
+# ./install.sh fills this in on first install (./install.sh configure to change it).
+# Empty = closed (HTTP 403). Bare IPs become /32 (IPv4) or /128 (IPv6).
+# Allow everyone (not recommended): add - 0.0.0.0/0
+# To expose a specific app publicly, attach a SecurityPolicy (defaultAction: Allow) to its HTTPRoute.
+trustedIPs:
+  allowed: []

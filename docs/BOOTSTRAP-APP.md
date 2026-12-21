@@ -31,14 +31,26 @@ ArgoCD picks up the new folder and creates the `my-app` application.
   kubectl -n my-app get pods
   ```
 
-## Restrict it to some IPs (optional)
+## Trusted IPs and public apps
 
-Your app is open to everyone by default.
+Every HTTPS listener on the Gateway only answers IPs listed in `/trusted-ips.yaml` by default (empty = HTTP 403). Your app inherits this automatically without needing its own `SecurityPolicy`.
 
-To allow only `global.platformAccess.allowedIPs` (like ArgoCD, Grafana, Infisical):
+To expose a specific app publicly (bypassing the Gateway default for that route), add a `SecurityPolicy` targeting its `HTTPRoute` in `helm/apps/my-app/templates/public-access.yaml`:
 
-1. Copy `helm/platform/monitoring/templates/platform-access.yaml` to `helm/apps/my-app/templates/`.
-2. Set `spec.targetRefs[0].name` in that `SecurityPolicy` to your `HTTPRoute` name (e.g. `my-app`).
+```yaml
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: public-access
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: my-app
+  authorization:
+    defaultAction: Allow
+```
 
 ## Examples
 

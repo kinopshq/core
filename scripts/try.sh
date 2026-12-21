@@ -308,21 +308,133 @@ info "demo on context $(active_context), https://*.$dom, release $REF"
 # So, and ONLY in this demo, the root Application pins $REF and overrides global.domain.
 # A real install has none of this: ./install.sh writes your settings into your fork.
 D="$dom" yq -i '.global.domain = strenv(D)' cluster.yaml
-# Platform UIs (ArgoCD, Grafana, Infisical) only answer these IPs: KSTACK_ALLOWED_IPS, else this machine's
+# validate_ip_or_cidr VALUE: 0 if VALUE is a valid IPv4/IPv6 address or CIDR, 1 otherwise (bash 3.2 safe).
+validate_ip_or_cidr() {
+  local entry=$1 addr prefix="" re_ipv4 re_ipv6 re_num o1 o2 o3 o4
+  re_ipv4='^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+  re_ipv6='^[0-9A-Fa-f:]+$'
+  re_num='^(0|[1-9][0-9]{0,2})$'
+  if [[ "$entry" == */* ]]; then
+    addr=${entry%%/*}
+    prefix=${entry#*/}
+    if [[ "$prefix" == */* ]] || ! [[ "$prefix" =~ $re_num ]]; then
+      return 1
+    fi
+  else
+    addr=$entry
+  fi
+  if [[ "$addr" =~ $re_ipv4 ]]; then
+    IFS=. read -r o1 o2 o3 o4 <<<"$addr"
+    if ! [[ "$o1" =~ $re_num ]] || ! [[ "$o2" =~ $re_num ]] || ! [[ "$o3" =~ $re_num ]] || ! [[ "$o4" =~ $re_num ]]; then
+      return 1
+    fi
+    if [ "$((10#$o1))" -gt 255 ] || [ "$((10#$o2))" -gt 255 ] || [ "$((10#$o3))" -gt 255 ] || [ "$((10#$o4))" -gt 255 ]; then
+      return 1
+    fi
+    if [ -n "$prefix" ] && [ "$((10#$prefix))" -gt 32 ]; then
+      return 1
+    fi
+    return 0
+  fi
+  if [[ "$addr" =~ $re_ipv6 ]] && [[ "$addr" == *:* ]] && [[ "$addr" != *:::* ]]; then
+    if [[ "$addr" == :* && "$addr" != ::* ]]; then
+      return 1
+    fi
+    if [[ "$addr" == *: && "$addr" != *:: ]]; then
+      return 1
+    fi
+    local stripped=${addr//::/}
+    if [ "$(( ${#addr} - ${#stripped} ))" -gt 2 ]; then
+      return 1
+    fi
+    local parts=() part count=0 re_hex='^[0-9A-Fa-f]{1,4}$'
+    IFS=: read -ra parts <<<"$addr"
+    for part in ${parts[@]+"${parts[@]}"}; do
+      if [ -z "$part" ]; then
+        continue
+      fi
+      [[ "$part" =~ $re_hex ]] || return 1
+      count=$((count + 1))
+    done
+    if [[ "$addr" == *::* ]]; then
+      [ "$count" -le 7 ] || return 1
+    else
+      [ "$count" -eq 8 ] || return 1
+    fi
+    if [ -n "$prefix" ] && [ "$((10#$prefix))" -gt 128 ]; then
+      return 1
+    fi
+    return 0
+  fi
+  return 1
+}
+
+# validate_trusted_ips_list RAW: prints normalized comma-separated IP/CIDR list (empty for "none"),
+# or returns 1 and prints the first invalid token on stderr.
+validate_trusted_ips_list() {
+  local raw=$1 cleaned out="" item
+  cleaned=$(printf '%s' "$raw" | tr -d '[:space:]')
+  case "$cleaned" in
+    ""|none|NONE|None)
+      printf ''
+      return 0
+      ;;
+  esac
+  local items=()
+  IFS=, read -ra items <<<"$cleaned"
+  for item in ${items[@]+"${items[@]}"}; do
+    [ -n "$item" ] || continue
+    if ! validate_ip_or_cidr "$item"; then
+      printf '%s' "$item" >&2
+      return 1
+    fi
+    out="${out:+$out,}$item"
+  done
+  printf '%s' "$out"
+}
+
+# HTTPS routes only answer these IPs: KSTACK_ALLOWED_IPS ("none" = closed), else this machine's
 # public IP + the node's private network (kind/minikube: the tunnel reaches Envoy Gateway from there).
-allowed=${KSTACK_ALLOWED_IPS:-}
-if [ -z "$allowed" ]; then
-  public=$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)
-  if [[ "$public" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    allowed="$public/32"
-  fi
-  private='^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)'   # in a variable: bash 3.2 cannot parse ( ) inline
-  if [[ "$ip" =~ $private ]]; then
-    allowed="${allowed:+$allowed,}${ip%.*}.0/24"
-  fi
+allowed=""
+raw_allowed=$(printf '%s' "${KSTACK_ALLOWED_IPS:-}" | tr -d '[:space:]')
+case "$raw_allowed" in
+  none|NONE|None)
+    allowed=""
+    ;;
+  "")
+    public=$(curl -fsSL --max-time 4 https://api.ipify.org 2>/dev/null || true)
+    public=$(printf '%s' "$public" | tr -d '[:space:]')
+    if [ -n "$public" ] && [[ "$public" != */* ]] && validate_ip_or_cidr "$public"; then
+      case "$public" in
+        0.0.0.0|::|::1|127.*) ;;
+        *:*) allowed="$public/128" ;;
+        *)   allowed="$public/32" ;;
+      esac
+    fi
+    private='^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)'   # in a variable: bash 3.2 cannot parse ( ) inline
+    if [[ "$ip" != */* ]] && [[ "$ip" =~ $private ]] && validate_ip_or_cidr "$ip"; then
+      lan="${ip%.*}.0/24"
+      if [ -z "$allowed" ]; then
+        allowed="$lan"
+      elif [[ ",$allowed," != *",$lan,"* ]]; then
+        allowed="$allowed,$lan"
+      fi
+    fi
+    ;;
+  *)
+    if ! validated_allowed=$(validate_trusted_ips_list "$raw_allowed" 2>&1); then
+      die "invalid IP or CIDR in KSTACK_ALLOWED_IPS: $validated_allowed (expected e.g. 203.0.113.7/32, 192.168.1.0/24, or 'none')"
+    fi
+    allowed=$validated_allowed
+    ;;
+esac
+if [ -f trusted-ips.yaml ]; then
+  A="$allowed" yq -i '.trustedIPs.allowed = (strenv(A) | split(",") | map(sub("^[[:space:]]+"; "") | sub("[[:space:]]+$"; "")) | map(select(. != "")))' trusted-ips.yaml
+  allowed_json=$(yq -o=json -I=0 '.trustedIPs.allowed' trusted-ips.yaml)
+else
+  A="$allowed" yq -i '.global.platformAccess.allowedIPs = (strenv(A) | split(",") | map(sub("^[[:space:]]+"; "") | sub("[[:space:]]+$"; "")) | map(select(. != "")))' cluster.yaml
+  allowed_json=$(yq -o=json -I=0 '.global.platformAccess.allowedIPs' cluster.yaml)
 fi
-A="$allowed" yq -i '.global.platformAccess.allowedIPs = (strenv(A) | split(",") | map(gsub(" "; "")) | map(select(. != "")))' cluster.yaml
-allowed_json=$(yq -o=json -I=0 '.global.platformAccess.allowedIPs' cluster.yaml)
 # Apps added by "first-app" (helm/apps/<name>/, never pushed) keep their HTTPS listener on a re-run
 for f in helm/apps/*/values.yaml; do
   [ -f "$f" ] || continue
@@ -337,16 +449,21 @@ if [ -n "$(kubectl -n kube-system get deploy metrics-server -o jsonpath='{.spec.
   yq -i 'del(.spec.generators[0].list.elements[] | select(.app == "metrics-server"))' "$APPSET"
 fi
 # Kustomize patches applied by the root Application to the ApplicationSets it creates (JSON patches):
-#   - every ApplicationSet: its apps follow $REF and get global.domain = <ip>.sslip.io + global.platformAccess
+#   - every ApplicationSet: its apps follow $REF and get global.domain = <ip>.sslip.io + trustedIPs.allowed
 #     + global.gatewayHosts
 #   - "apps": its Git generator reads $REF
 #   - "platform": the component list edited above (metrics-server maybe removed)
 components=$(yq -o=json -I=0 '.spec.generators[0].list.elements' "$APPSET")
+if [ -f trusted-ips.yaml ]; then
+  values_object="{global: {domain: \"$dom\", gatewayHosts: $hosts_json}, trustedIPs: {allowed: $allowed_json}}"
+else
+  values_object="{global: {domain: \"$dom\", platformAccess: {allowedIPs: $allowed_json}, gatewayHosts: $hosts_json}}"
+fi
 patches=$(cat <<YAML
 - target: {kind: ApplicationSet}
   patch:
     - {op: replace, path: /spec/template/spec/source/targetRevision, value: "$REF"}
-    - {op: add, path: /spec/template/spec/source/helm/valuesObject, value: {global: {domain: "$dom", platformAccess: {allowedIPs: $allowed_json}, gatewayHosts: $hosts_json}}}
+    - {op: add, path: /spec/template/spec/source/helm/valuesObject, value: $values_object}
 - target: {kind: ApplicationSet, name: apps}
   patch:
     - {op: replace, path: /spec/generators/0/git/revision, value: "$REF"}

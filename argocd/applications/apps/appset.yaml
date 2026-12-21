@@ -1,5 +1,5 @@
 # One Application per folder in helm/apps/ (your apps): add helm/apps/<name>/, push, done.
-# repoURL/revision: your fork (same as argocd/app-of-apps.yaml). Values: values.yaml + /cluster.yaml.
+# repoURL/revision: your fork (same as argocd/app-of-apps.yaml). Values: values.yaml + /cluster.yaml + /trusted-ips.yaml.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -28,10 +28,11 @@ spec:
         path: "{{ .path.path }}"
         helm:
           releaseName: "{{ .path.basename }}"
-          # Your settings: see /cluster.yaml
+          # Your settings: see /cluster.yaml and /trusted-ips.yaml
           valueFiles:
             - values.yaml
             - ../../../cluster.yaml
+            - ../../../trusted-ips.yaml
       destination:
         server: https://kubernetes.default.svc
         namespace: "{{ .path.basename }}"

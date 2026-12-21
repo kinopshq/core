@@ -15,7 +15,17 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
-    {{- range .Values.global.gatewayHosts }}
+    {{- $rawHosts := (dig "gatewayHosts" list (.Values.global | default dict)) | default list }}
+    {{- $hosts := list }}
+    {{- range $rawHosts }}
+      {{- if not (kindIs "invalid" .) }}
+        {{- $h := trim (toString .) }}
+        {{- if $h }}
+          {{- $hosts = append $hosts $h }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- range (uniq $hosts) }}
     - name: https-{{ . }}
       port: 443
       protocol: HTTPS

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.2](https://github.com/kinopshq/core/compare/v0.6.1...v0.6.2) (2026-12-26)
+
+
+### Dependencies
+
+* **argocd:** update helm release argo-cd to v10.20.14 ([#214](https://github.com/kinopshq/core/issues/214)) ([678046d](https://github.com/kinopshq/core/commit/678046d9cb9cb21e0a3dee1668dde43ee5eaf520))
+* **monitoring:** update monitoring (platform) ([#215](https://github.com/kinopshq/core/issues/215)) ([af38318](https://github.com/kinopshq/core/commit/af38318d7fba3836f2e389c67f16ede732303545))
+* **seaweedfs:** update helm release seaweedfs to v4.59.0 ([#216](https://github.com/kinopshq/core/issues/216)) ([41255da](https://github.com/kinopshq/core/commit/41255daa369b9ece41203e65d69b2a687b25e7c5))
+
 ## [0.6.1](https://github.com/kinopshq/core/compare/v0.6.0...v0.6.1) (2026-12-21)
 
 

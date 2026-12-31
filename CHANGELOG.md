@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.3](https://github.com/kinopshq/core/compare/v0.6.2...v0.6.3) (2026-12-31)
+
+
+### Dependencies
+
+* **argocd:** update helm release argo-cd to v10.21.2 ([#218](https://github.com/kinopshq/core/issues/218)) ([9c142f8](https://github.com/kinopshq/core/commit/9c142f8916e371d40da7335eab479d4f3a6ac070))
+* **monitoring:** update monitoring (platform) ([#219](https://github.com/kinopshq/core/issues/219)) ([8540105](https://github.com/kinopshq/core/commit/8540105e45736dd3671e62c3d50a8b5adf579e2e))
+* **radar:** update helm release radar to v1.25.1 ([#220](https://github.com/kinopshq/core/issues/220)) ([f568764](https://github.com/kinopshq/core/commit/f568764261d8b3041b0b157858a2710f04d1834a))
+
 ## [0.6.2](https://github.com/kinopshq/core/compare/v0.6.1...v0.6.2) (2026-12-26)
 
 
